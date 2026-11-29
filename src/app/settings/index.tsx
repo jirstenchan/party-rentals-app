@@ -59,6 +59,15 @@ const SECTIONS = [
   },
 ] as const;
 
+const ROUTES = {
+  personal: "/settings/personal-information",
+  verification: "/settings/verify-identity",
+  privacy: "/settings/account-privacy",
+  data: "/settings/data-permissions",
+  help: "/settings/help-support",
+  terms: "/settings/terms-policies",
+} as const;
+
 export default function SettingsScreen() {
   const { theme, styles } = useStyles();
   const router = useRouter();
@@ -101,13 +110,7 @@ export default function SettingsScreen() {
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={item.label}
-                  onPress={
-                    item.id === "personal"
-                      ? () => router.push("/settings/personal-information")
-                      : item.id === "verification"
-                        ? () => router.push("/settings/verify-identity")
-                        : undefined
-                  }
+                  onPress={() => router.push(ROUTES[item.id])}
                 >
                   <Ionicons name={item.icon} size={22} color={theme.text} />
 
@@ -152,91 +155,92 @@ export default function SettingsScreen() {
   );
 }
 
+const useStyles = createThemeStyles((theme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    safeArea: {
+      flex: 1,
+      paddingHorizontal: Spacing.four,
+      gap: Spacing.three,
+    },
 
-const useStyles = createThemeStyles((theme) => StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.three,
-  },
+    // Header
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingTop: 16,
+      paddingBottom: 6,
+    },
+    headerTitle: {
+      color: theme.accent,
+      fontSize: 22,
+      lineHeight: 30,
+      fontWeight: "800",
+    },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingTop: 16,
-    paddingBottom: 6,
-  },
-  headerTitle: {
-    color: theme.accent,
-    fontSize: 22,
-    lineHeight: 30,
-    fontWeight: "800",
-  },
+    // Sections
+    scroll: {
+      flex: 1,
+    },
+    content: {
+      gap: 12,
+      paddingBottom: Spacing.three,
+    },
+    section: {
+      gap: 12,
+    },
+    sectionTitle: {
+      fontSize: 18,
+      lineHeight: 22,
+      fontWeight: "700",
+    },
 
-  // Sections
-  scroll: {
-    flex: 1,
-  },
-  content: {
-    gap: 12,
-    paddingBottom: Spacing.three,
-  },
-  section: {
-    gap: 12,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    lineHeight: 22,
-    fontWeight: "700",
-  },
+    // Rows
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 55,
+      paddingHorizontal: 18,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 16,
+    },
+    rowLabel: {
+      flex: 1,
+      fontSize: 14,
+      lineHeight: 24,
+      fontWeight: "500",
+    },
 
-  // Rows
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    minHeight: 55,
-    paddingHorizontal: 18,
-    borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: 16,
-  },
-  rowLabel: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 24,
-    fontWeight: "500",
-  },
-
-  // Log Out
-  footer: {
-    paddingBottom: 22,
-  },
-  logOut: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    height: 55,
-    borderRadius: Radius.medium,
-    backgroundColor: theme.accentSurface,
-  },
-  logOutPressed: {
-    backgroundColor: theme.accentSurfacePressed,
-    transform: [{ scale: 0.98 }],
-  },
-  logOutText: {
-    color: theme.accent,
-    fontSize: 18,
-    lineHeight: 28,
-    fontWeight: "700",
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-}));
+    // Log Out
+    footer: {
+      paddingBottom: 22,
+    },
+    logOut: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+      height: 55,
+      borderRadius: Radius.medium,
+      backgroundColor: theme.accentSurface,
+    },
+    logOutPressed: {
+      backgroundColor: theme.accentSurfacePressed,
+      transform: [{ scale: 0.98 }],
+    },
+    logOutText: {
+      color: theme.accent,
+      fontSize: 18,
+      lineHeight: 28,
+      fontWeight: "700",
+    },
+    pressed: {
+      opacity: 0.85,
+    },
+  }),
+);
