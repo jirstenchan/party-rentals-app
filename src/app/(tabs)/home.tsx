@@ -1,9 +1,8 @@
 import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Image,
   Pressable,
@@ -14,6 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { EventCapacityIndicator } from "@/components/home/event-capacity-indicator";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { BottomTabInset, BrandColors, Radius } from "@/constants/theme";
@@ -22,6 +22,8 @@ import { EventDto, fetchEvents } from "@/lib/events-api";
 
 // Logo
 const LOGO = require("../../../assets/images/home/partylink-logo.png");
+const EVENT_CARD_GAP = 18;
+const SKELETON_TITLE_WIDTHS = ["68%", "56%", "74%", "62%"] as const;
 
 // TODO: hook up the filters and header icons. UI only for now.
 const FILTERS = [
@@ -67,31 +69,42 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const activeRequest = useRef<AbortController | null>(null);
 
   // Fetch events from the backend
   const loadEvents = useCallback(async () => {
+    activeRequest.current?.abort();
+    const request = new AbortController();
+    activeRequest.current = request;
+    setLoading(true);
+    setError(null);
+
     try {
-      setError(null);
-
-      const data = await fetchEvents();
-
-      setAllEvents(data);
+      const data = await fetchEvents(undefined, request.signal);
+      if (!request.signal.aborted) setAllEvents(data);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Couldn't load events. Please try again.",
-      );
+      if (!request.signal.aborted) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Couldn't load events. Please try again.",
+        );
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (!request.signal.aborted) {
+        activeRequest.current = null;
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
-  // Fetch events when the Home Page loads
-  useEffect(() => {
-    loadEvents();
-  }, [loadEvents]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadEvents();
+      return () => activeRequest.current?.abort();
+    }, [loadEvents]),
+  );
 
   // Pull-to-refresh
   const onRefresh = useCallback(() => {
@@ -111,6 +124,7 @@ export default function HomeScreen() {
         (event.location ?? "").toLowerCase().includes(q),
     );
   }, [allEvents, query]);
+  const showSkeletons = loading && allEvents.length === 0;
 
   // Toggle saved events
   const toggleFavorite = (id: string) =>
@@ -189,131 +203,185 @@ export default function HomeScreen() {
           contentContainerStyle={styles.list}
           refreshControl={
             <RefreshControl
-              refreshing={refreshing}
+              refreshing={refreshing && !showSkeletons}
               onRefresh={onRefresh}
               tintColor={theme.accent}
             />
           }
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              {loading ? (
-                <>
-                  <ActivityIndicator size="large" color={theme.accent} />
-                  <ThemedText style={styles.empty}>
-                    Loading events...
-                  </ThemedText>
-                </>
-              ) : error ? (
-                <>
-                  <ThemedText themeColor="textSecondary" style={styles.empty}>
-                    {error}
-                  </ThemedText>
+            showSkeletons ? (
+              <EventListSkeleton />
+            ) : (
+              <View style={styles.emptyContainer}>
+                {error ? (
+                  <>
+                    <ThemedText themeColor="textSecondary" style={styles.empty}>
+                      {error}
+                    </ThemedText>
 
-                  <Pressable onPress={loadEvents} style={styles.retryButton}>
-                    <ThemedText style={styles.retryText}>Try Again</ThemedText>
-                  </Pressable>
-                </>
-              ) : (
-                <ThemedText themeColor="textSecondary" style={styles.empty}>
-                  {query.trim()
-                    ? "No events match your search."
-                    : "No events available right now."}
-                </ThemedText>
-              )}
-            </View>
+                    <Pressable onPress={loadEvents} style={styles.retryButton}>
+                      <ThemedText style={styles.retryText}>Try Again</ThemedText>
+                    </Pressable>
+                  </>
+                ) : (
+                  <ThemedText themeColor="textSecondary" style={styles.empty}>
+                    {query.trim()
+                      ? "No events match your search."
+                      : "No events available right now."}
+                  </ThemedText>
+                )}
+              </View>
+            )
           }
           renderItem={({ item }) => {
             const isFavorite = favorites.includes(item.id);
 
             return (
               <View style={styles.card}>
-                {/* Event Cover */}
-                {item.eventImageUrl ? (
-                  <Image
-                    source={{ uri: item.eventImageUrl }}
-                    style={styles.cover}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View style={styles.cover} />
-                )}
+                <View style={styles.cardMain}>
+                  {/* Event Cover */}
+                  {item.eventImageUrl ? (
+                    <Image
+                      source={{ uri: item.eventImageUrl }}
+                      style={styles.cover}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.cover} />
+                  )}
 
-                <View style={styles.cardBody}>
-                  {/* Event Title */}
-                  <View style={styles.titleRow}>
-                    <ThemedText style={styles.cardTitle} numberOfLines={1}>
-                      {item.name}
-                    </ThemedText>
+                  <View style={styles.cardBody}>
+                    {/* Event Title */}
+                    <View style={styles.titleRow}>
+                      <ThemedText style={styles.cardTitle} numberOfLines={1}>
+                        {item.name}
+                      </ThemedText>
 
-                    {/* Heart Icon - Saved Events*/}
-                    <Pressable
-                      onPress={() => toggleFavorite(item.id)}
-                      hitSlop={12}
-                      style={{ paddingTop: 1, paddingRight: 4 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        isFavorite ? "Remove from saved" : "Save event"
-                      }
-                    >
-                      <Ionicons
-                        name={isFavorite ? "heart" : "heart-outline"}
-                        size={24}
-                        color={theme.accent}
-                      />
-                    </Pressable>
-                  </View>
+                      {/* Heart Icon - Saved Events*/}
+                      <Pressable
+                        onPress={() => toggleFavorite(item.id)}
+                        hitSlop={12}
+                        style={{ paddingTop: 1, paddingRight: 4 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          isFavorite ? "Remove from saved" : "Save event"
+                        }
+                      >
+                        <Ionicons
+                          name={isFavorite ? "heart" : "heart-outline"}
+                          size={24}
+                          color={theme.accent}
+                        />
+                      </Pressable>
+                    </View>
 
-                  {/* Event Date */}
-                  <View style={styles.infoRow}>
-                    <Ionicons name="calendar-outline" size={15} color={theme.textSecondary} />
-                    <ThemedText style={styles.infoText} numberOfLines={1}>
-                      {formatEventDate(item.startTime)}
-                    </ThemedText>
-                  </View>
-
-                  {/* Event Location */}
-                  <View style={[styles.infoRow, styles.rowGap]}>
-                    <Ionicons name="location-outline" size={15} color={theme.textSecondary} />
-                    <ThemedText style={styles.infoText} numberOfLines={1}>
-                      {item.location || "Location not specified"}
-                    </ThemedText>
-                  </View>
-
-                  {/* Event Footer */}
-                  <View style={[styles.footer, styles.rowGap]}>
+                    {/* Event Date */}
                     <View style={styles.infoRow}>
-                      <Ionicons name="cash-outline" size={15} color={theme.textSecondary} />
-                      <ThemedText style={styles.infoText}>
-                        View ticket prices
+                      <Ionicons name="calendar-outline" size={15} color={theme.textSecondary} />
+                      <ThemedText style={styles.infoText} numberOfLines={1}>
+                        {formatEventDate(item.startTime)}
                       </ThemedText>
                     </View>
 
-                    <Pressable
-                      onPress={() =>
-                        router.push({
-                          pathname: "/event/[id]",
-                          params: { id: item.id },
-                        })
-                      }
-                      style={({ pressed }) => [
-                        styles.viewButton,
-                        pressed && styles.pressed,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${item.name}`}
-                    >
-                      <ThemedText style={styles.viewButtonText}>
-                        View Event
+                    {/* Event Location */}
+                    <View style={[styles.infoRow, styles.rowGap]}>
+                      <Ionicons name="location-outline" size={15} color={theme.textSecondary} />
+                      <ThemedText style={styles.infoText} numberOfLines={1}>
+                        {item.location || "Location not specified"}
                       </ThemedText>
-                    </Pressable>
+                    </View>
+
+                    {/* Event Footer */}
+                    <View style={[styles.footer, styles.rowGap]}>
+                      <View style={styles.infoRow}>
+                        <Ionicons name="cash-outline" size={15} color={theme.textSecondary} />
+                        <ThemedText style={styles.infoText}>
+                          View ticket prices
+                        </ThemedText>
+                      </View>
+
+                      <Pressable
+                        onPress={() =>
+                          router.push({
+                            pathname: "/event/[id]",
+                            params: { id: item.id },
+                          })
+                        }
+                        style={({ pressed }) => [
+                          styles.viewButton,
+                          pressed && styles.pressed,
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View ${item.name}`}
+                      >
+                        <ThemedText style={styles.viewButtonText}>
+                          View Event
+                        </ThemedText>
+                      </Pressable>
+                    </View>
                   </View>
                 </View>
+                {item.ticketAvailability && (
+                  <EventCapacityIndicator {...item.ticketAvailability} />
+                )}
               </View>
             );
           }}
         />
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+function EventListSkeleton() {
+  const { styles } = useStyles();
+
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Loading events"
+      aria-busy
+      style={styles.skeletonList}
+    >
+      {SKELETON_TITLE_WIDTHS.map((width) => (
+        <View key={width} style={styles.card}>
+          <View style={styles.cardMain}>
+            <View style={styles.cover} />
+            <View style={styles.cardBody}>
+              <View style={styles.titleRow}>
+                <View
+                  style={[styles.skeletonLine, styles.skeletonTitle, { width }]}
+                />
+                <View style={styles.skeletonFavorite} />
+              </View>
+              <View style={styles.infoRow}>
+                <View style={styles.skeletonIcon} />
+                <View style={[styles.skeletonLine, styles.skeletonShortLine]} />
+              </View>
+              <View style={[styles.infoRow, styles.rowGap]}>
+                <View style={styles.skeletonIcon} />
+                <View style={[styles.skeletonLine, styles.skeletonMediumLine]} />
+              </View>
+              <View style={[styles.footer, styles.rowGap]}>
+                <View style={[styles.infoRow, styles.skeletonPriceRow]}>
+                  <View style={styles.skeletonIcon} />
+                  <View style={[styles.skeletonLine, styles.skeletonPrice]} />
+                </View>
+                <View style={[styles.viewButton, styles.skeletonButton]} />
+              </View>
+            </View>
+          </View>
+          <View style={styles.skeletonCapacity}>
+            <View style={styles.skeletonCapacityLabels}>
+              <View style={[styles.skeletonLine, styles.skeletonShortLine]} />
+              <View style={[styles.skeletonLine, styles.skeletonMediumLine]} />
+            </View>
+            <View style={[styles.skeletonLine, styles.skeletonTrack]} />
+          </View>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -366,7 +434,7 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
 
   // List
   list: {
-    gap: 18,
+    gap: EVENT_CARD_GAP,
     paddingBottom: BottomTabInset + 12,
   },
   emptyContainer: {
@@ -390,8 +458,6 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
 
   // Card
   card: {
-    flexDirection: "row",
-    alignItems: "flex-start",
     gap: 10,
     paddingTop: 10,
     paddingBottom: 10,
@@ -401,6 +467,7 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     borderColor: theme.border,
     backgroundColor: theme.surface,
   },
+  cardMain: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   cover: {
     width: 90,
     height: 95,
@@ -444,6 +511,46 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     lineHeight: 14,
     fontWeight: "700",
   },
+
+  skeletonList: { gap: EVENT_CARD_GAP },
+  skeletonLine: {
+    height: 8,
+    borderRadius: Radius.full,
+    backgroundColor: theme.backgroundSelected,
+  },
+  skeletonTitle: { height: 12 },
+  skeletonFavorite: {
+    width: 18,
+    height: 18,
+    marginRight: 4,
+    borderRadius: Radius.full,
+    backgroundColor: theme.backgroundElement,
+  },
+  skeletonIcon: {
+    width: 15,
+    height: 10,
+    borderRadius: Radius.small,
+    backgroundColor: theme.backgroundElement,
+  },
+  skeletonShortLine: { width: "34%" },
+  skeletonMediumLine: { width: "44%" },
+  skeletonPriceRow: { flexShrink: 1 },
+  skeletonPrice: { width: 54, flexShrink: 1 },
+  skeletonButton: { backgroundColor: theme.backgroundSelected },
+  skeletonCapacity: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: Radius.medium,
+    gap: 5,
+    backgroundColor: theme.backgroundElement,
+  },
+  skeletonCapacityLabels: {
+    height: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  skeletonTrack: { height: 5 },
 
   pressed: { opacity: 0.85 },
 }));

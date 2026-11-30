@@ -1,7 +1,8 @@
 import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Modal,
   Pressable,
@@ -14,125 +15,120 @@ import { BrandColors } from "@/constants/theme";
 
 type ConfirmCreateModalProps = {
   visible: boolean;
+  creating: boolean;
+  result: { name: string; incompleteTables: boolean } | null;
   onCancel: () => void;
   onConfirm: () => void;
+  onDone: () => void;
 };
 
 export function ConfirmCreateModal({
   visible,
+  creating,
+  result,
   onCancel,
   onConfirm,
+  onDone,
 }: ConfirmCreateModalProps) {
   const { theme, styles } = useStyles();
-  const scale = useRef(new Animated.Value(0.8)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-
-  const [mounted, setMounted] = useState(visible);
-
-  function playClose() {
-    Animated.parallel([
-      Animated.timing(scale, {
-        toValue: 0.8,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-    ]).start(({ finished }) => {
-      if (finished) setMounted(false);
-    });
-  }
+  const [scale] = useState(() => new Animated.Value(0.8));
 
   useEffect(() => {
-    if (visible) {
-      if (mounted) {
-        playPop(); // reopened while the close animation was still running
-      } else {
-        setMounted(true); // fresh open, onShow will play the pop
-      }
-    } else if (mounted) {
-      playClose();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+    if (!visible) scale.setValue(0.8);
+  }, [scale, visible]);
 
   function playPop() {
-    Animated.parallel([
-      Animated.spring(scale, {
-        toValue: 1,
-        friction: 6, // lower = bouncier
-        tension: 90, // higher = faster
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    Animated.spring(scale, {
+      toValue: 1,
+      friction: 6,
+      tension: 90,
+      useNativeDriver: true,
+    }).start();
   }
   return (
     <Modal
       transparent
       animationType="fade"
-      visible={mounted}
+      visible={visible}
       statusBarTranslucent
       onShow={playPop}
-      onRequestClose={onCancel}
+      onRequestClose={() => {
+        if (visible && result) onDone();
+        else if (visible && !creating) onCancel();
+      }}
     >
       <View style={styles.backdrop}>
         <Animated.View
-          style={[styles.sheet, { opacity, transform: [{ scale }] }]}
+          style={[styles.sheet, { transform: [{ scale }] }]}
+          accessibilityViewIsModal
         >
-          {/* Document icon with a check badge */}
-          <View style={styles.iconWrapper}>
-            <View style={styles.iconCircle}>
+          {result ? (
+            <View style={[styles.iconCircle, styles.successCircle]}>
               <Ionicons
-                name="document-text-outline"
+                name="checkmark"
                 size={54}
-                color={theme.accent}
+                color={theme.success}
               />
             </View>
-            <View style={styles.checkBadge}>
-              <Ionicons name="checkmark" size={22} color="#FFFFFF" />
+          ) : (
+            <View style={styles.iconWrapper}>
+              <View style={styles.iconCircle}>
+                <Ionicons name="document-text-outline" size={54} color={theme.accent} />
+              </View>
+              <View style={styles.checkBadge}>
+                <Ionicons name="checkmark" size={22} color={BrandColors.white} />
+              </View>
             </View>
-          </View>
+          )}
 
-          <Text style={styles.title}>Create Event?</Text>
-          <Text style={styles.question}>
-            Would you like to create this event?
+          <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.title}>
+            {result ? "Event created" : creating ? "Create Event" : "Create Event?"}
           </Text>
-          <Text style={styles.note}>
-            Once created, the event will be visible to other users.
-          </Text>
+          {!creating && (
+            <>
+              <Text style={styles.question}>
+                {result ? result.name : "Would you like to create this event?"}
+              </Text>
+              <Text style={styles.note}>
+                {result?.incompleteTables
+                  ? "Some tables couldn't be saved. Returning to Home…"
+                  : result
+                    ? "Returning to Home…"
+                    : "Once created, the event will be visible to other users."}
+              </Text>
+            </>
+          )}
 
           <View style={styles.buttonRow}>
+            {!result && !creating && (
+              <Pressable
+                onPress={onCancel}
+                disabled={!visible}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !visible }}
+                style={({ pressed }) => [
+                  styles.button,
+                  styles.cancelButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.buttonText, styles.cancelText]}>Cancel</Text>
+              </Pressable>
+            )}
             <Pressable
-              onPress={onCancel}
+              onPress={result ? onDone : onConfirm}
+              disabled={!visible || creating}
               accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.button,
-                styles.cancelButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.buttonText, styles.cancelText]}>Cancel</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={onConfirm}
-              accessibilityRole="button"
+              accessibilityState={{ disabled: !visible || creating, busy: creating }}
               style={({ pressed }) => [
                 styles.button,
                 styles.confirmButton,
-                pressed && styles.pressed,
+                (pressed || creating) && styles.pressed,
               ]}
             >
+              {creating && <ActivityIndicator size="small" color={BrandColors.white} />}
               <Text style={[styles.buttonText, styles.confirmText]}>
-                Confirm
+                {result ? "Back to Home" : creating ? "Creating event…" : "Confirm"}
               </Text>
             </Pressable>
           </View>
@@ -173,6 +169,9 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     backgroundColor: theme.accentSurface,
     alignItems: "center",
     justifyContent: "center",
+  },
+  successCircle: {
+    backgroundColor: theme.successSurface,
   },
   checkBadge: {
     position: "absolute",
@@ -219,7 +218,11 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
   },
   button: {
     flex: 1,
-    height: 45,
+    minHeight: 45,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    flexDirection: "row",
+    gap: 6,
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
@@ -231,6 +234,8 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     backgroundColor: BrandColors.purple,
   },
   buttonText: {
+    flexShrink: 1,
+    textAlign: "center",
     fontSize: 16,
     fontWeight: "700",
   },
