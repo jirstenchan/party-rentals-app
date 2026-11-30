@@ -12,14 +12,13 @@ import {
   View,
 } from "react-native";
 
+import { BrandColors } from "@/constants/theme";
 import { supabase } from "@/lib/supabase";
-import { BrandColors, Radius } from "@/constants/theme";
 
 type Props = {
   visible: boolean;
   onCancel: () => void;
 };
-
 
 export function LogoutConfirmationModal({ visible, onCancel }: Props) {
   const { theme, styles } = useStyles();
@@ -73,6 +72,7 @@ export function LogoutConfirmationModal({ visible, onCancel }: Props) {
       }),
     ]).start();
   }
+
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutInProgress = useRef(false);
@@ -122,7 +122,7 @@ export function LogoutConfirmationModal({ visible, onCancel }: Props) {
           accessibilityViewIsModal
         >
           <View style={styles.iconCircle}>
-            <Ionicons name="log-in-outline" size={50} color={theme.danger} />
+            <Ionicons name="log-in-outline" size={54} color={theme.danger} />
           </View>
 
           <Text style={styles.title}>Log Out</Text>
@@ -175,87 +175,87 @@ export function LogoutConfirmationModal({ visible, onCancel }: Props) {
   );
 }
 
-const useStyles = createThemeStyles((theme) => StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-    backgroundColor: "rgba(0,0,0,0.6)",
-  },
-  sheet: {
-    width: "100%",
-    maxWidth: 400,
-    alignItems: "center",
-    backgroundColor: theme.surface,
-    borderRadius: Radius.large,
-    paddingHorizontal: 20,
-    paddingVertical: 24,
-  },
+const useStyles = createThemeStyles((theme) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 24,
+      backgroundColor: "rgba(0,0,0,0.6)",
+    },
+    sheet: {
+      width: "90%",
+      maxWidth: 340,
+      alignItems: "center",
+      backgroundColor: theme.surface,
+      borderRadius: 24,
+      paddingHorizontal: 18,
+      paddingTop: 18,
+      paddingBottom: 18,
+    },
 
-  // Icon
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: theme.dangerSurface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    // Icon
+    iconCircle: {
+      width: 82,
+      height: 82,
+      borderRadius: 40,
+      backgroundColor: theme.dangerSurface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  // Text
-  title: {
-    marginTop: 16,
-    fontSize: 26,
-    lineHeight: 34,
-    fontWeight: "800",
-    color: theme.text,
-    textAlign: "center",
-  },
-  question: {
-    marginTop: 12,
-    fontSize: 17,
-    lineHeight: 25,
-    color: theme.textSecondary,
-    textAlign: "center",
-  },
+    // Text
+    title: {
+      marginTop: 10,
+      fontSize: 24,
+      fontWeight: "800",
+      color: theme.text,
+      textAlign: "center",
+    },
+    question: {
+      marginTop: 10,
+      fontSize: 14,
+      color: theme.textSecondary,
+      textAlign: "center",
+    },
 
-  // Buttons
-  buttonRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 24,
-    width: "100%",
-  },
-  button: {
-    flex: 1,
-    minHeight: 54,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 12,
-  },
-  cancelButton: {
-    backgroundColor: theme.backgroundSelected,
-  },
-  confirmButton: {
-    backgroundColor: BrandColors.error,
-  },
-  buttonText: {
-    fontSize: 20,
-    fontWeight: "700",
-  },
-  cancelText: {
-    color: theme.text,
-  },
-  confirmText: {
-    color: "#FFFFFF",
-  },
-  pressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-}));
+    // Buttons
+    buttonRow: {
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 20,
+      width: "100%",
+    },
+    button: {
+      flex: 1,
+      height: 45,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    cancelButton: {
+      backgroundColor: theme.backgroundSelected,
+    },
+    confirmButton: {
+      backgroundColor: BrandColors.error,
+    },
+    buttonText: {
+      fontSize: 16,
+      fontWeight: "700",
+    },
+    cancelText: {
+      color: theme.text,
+    },
+    confirmText: {
+      color: "#FFFFFF",
+    },
+    pressed: {
+      opacity: 0.8,
+      transform: [{ scale: 0.98 }],
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+  }),
+);
