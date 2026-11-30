@@ -4,7 +4,6 @@ import { Image as ExpoImage } from "expo-image";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
@@ -21,6 +20,8 @@ import { BrandColors, Radius } from "@/constants/theme";
 import { isUpcomingEvent, useEventStartClock } from "@/hooks/use-event-start-clock";
 import { useSession } from "@/hooks/use-session";
 import { EventDetailDto, EventTicketDto, fetchEvent } from "@/lib/events-api";
+
+import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
 
 const MARGIN = 25;
 const COVER_HEIGHT = 180;
@@ -123,14 +124,14 @@ export default function EventDetailsScreen() {
   const coverWidth = width - MARGIN * 2;
 
   // Fetch event details from the backend.
-  const loadEvent = useCallback(async () => {
-    if (!id) {
-      setError("Invalid event ID.");
-      setEvent(null);
-      return;
-    }
-
+  const loadEvent = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
+      if (!id) {
+        setError("Invalid event ID.");
+        setEvent(null);
+        return;
+      }
       setError(null);
 
       const result = await fetchEvent(id);
@@ -142,23 +143,21 @@ export default function EventDetailsScreen() {
           ? e.message
           : "Couldn't load this event. Please try again.",
       );
+    } finally {
+      if (showLoading) setLoading(false);
     }
   }, [id]);
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
-
-      loadEvent().finally(() => {
-        setLoading(false);
-      });
+      void loadEvent();
     }, [loadEvent]),
   );
 
   // Pull-to-refresh.
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadEvent();
+    await loadEvent(false);
     setRefreshing(false);
   };
 
@@ -206,12 +205,7 @@ export default function EventDetailsScreen() {
 
         {/* Loading State */}
         {loading ? (
-          <View style={styles.stateContainer}>
-            <ActivityIndicator size="large" color={theme.accent} />
-            <ThemedText style={styles.stateText}>
-              Loading event details...
-            </ThemedText>
-          </View>
+          <EventScreenSkeleton screen="details" />
         ) : error ? (
           /* Error State */
           <View style={styles.stateContainer}>
@@ -220,7 +214,7 @@ export default function EventDetailsScreen() {
             <ThemedText style={styles.stateText}>{error}</ThemedText>
 
             <Pressable
-              onPress={loadEvent}
+              onPress={() => void loadEvent()}
               style={({ pressed }) => [
                 styles.retryButton,
                 pressed && styles.pressed,

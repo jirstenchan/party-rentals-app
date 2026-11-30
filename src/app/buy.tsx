@@ -18,6 +18,7 @@ import {
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
 import { BrandColors, Radius, Spacing } from "@/constants/theme";
 import {
   createTicketReservation,
@@ -149,24 +150,13 @@ export default function BuyScreen() {
     };
   }, [eventId, ticketId]);
 
-  // Loading state.
-  if (loading) {
-    return (
-      <ThemedView style={styles.container}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <ActivityIndicator size="large" color={theme.accent} style={styles.loading} />
-      </ThemedView>
-    );
-  }
-
-  // Event or ticket not found.
-  if (!event || !ticket) {
+  if (loading || !event || !ticket) {
     return (
       <ThemedView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
         <SafeAreaView style={styles.safeArea}>
           <View style={styles.header}>
-            <Pressable onPress={() => router.back()} hitSlop={12}>
+            <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Go back">
               <Ionicons name="chevron-back" size={24} color={theme.accent} />
             </Pressable>
             <ThemedText style={styles.headerTitle}>
@@ -174,9 +164,13 @@ export default function BuyScreen() {
             </ThemedText>
           </View>
 
-          <ThemedText style={styles.errorText}>
-            {error ?? "Ticket not found."}
-          </ThemedText>
+          {loading ? (
+            <EventScreenSkeleton screen="ticket" />
+          ) : (
+            <ThemedText style={styles.errorText}>
+              {error ?? "Ticket not found."}
+            </ThemedText>
+          )}
         </SafeAreaView>
       </ThemedView>
     );
@@ -386,9 +380,6 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  loading: {
-    marginTop: Spacing.five,
   },
 
   // Header

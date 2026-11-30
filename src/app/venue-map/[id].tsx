@@ -1,5 +1,6 @@
 import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import {
   Stack,
   useFocusEffect,
@@ -8,8 +9,6 @@ import {
 } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,6 +18,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
+import { VenueMapPreview } from "@/components/event/venue-map-preview";
 import { BrandColors, Radius, Spacing } from "@/constants/theme";
 import { EventDetailDto, EventTicketDto, fetchEvent } from "@/lib/events-api";
 
@@ -164,7 +165,8 @@ export default function VenueMapScreen() {
   const [loading, setLoading] = useState(true);
 
   // Shape (width / height) of the uploaded map, read when the image loads
-  const [mapRatio, setMapRatio] = useState<number | null>(null);
+  const [mapSize, setMapSize] = useState<{ uri: string; ratio: number } | null>(null);
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -189,18 +191,7 @@ export default function VenueMapScreen() {
     }, [id]),
   );
 
-  // Loading screen
-  if (loading) {
-    return (
-      <>
-        <Stack.Screen options={{ title: "Loading..." }} />
-        <ActivityIndicator style={styles.loading} />
-      </>
-    );
-  }
-
-  // Event not found or failed to load
-  if (!event) {
+  if (loading || !event) {
     return (
       <ThemedView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
@@ -218,15 +209,22 @@ export default function VenueMapScreen() {
             <ThemedText style={styles.headerTitle}>VENUE MAP</ThemedText>
           </View>
 
-          <ThemedText themeColor="textSecondary" style={styles.notFound}>
-            {error ?? "This event could not be found."}
-          </ThemedText>
+          {loading ? (
+            <EventScreenSkeleton screen="venue" />
+          ) : (
+            <ThemedText themeColor="textSecondary" style={styles.notFound}>
+              {error ?? "This event could not be found."}
+            </ThemedText>
+          )}
         </SafeAreaView>
       </ThemedView>
     );
   }
 
   const tickets = event.tickets ?? [];
+  const mapUrl = event.mapUrl;
+  const loadedMap = mapSize?.uri === mapUrl ? mapSize : null;
+  const mapRatio = loadedMap?.ratio ?? 3 / 2;
 
   return (
     <ThemedView style={styles.container}>
@@ -253,17 +251,30 @@ export default function VenueMapScreen() {
         >
           {/* Floor plan uploaded in Create Event */}
           <View style={styles.mapFrame}>
-            {event.mapUrl ? (
-              <Image
-                source={{ uri: event.mapUrl }}
-                style={[styles.mapImage, { aspectRatio: mapRatio ?? 3 / 2 }]}
-                resizeMode="contain"
-                onLoad={(e) => {
-                  const { width, height } = e.nativeEvent.source;
-                  if (width && height) setMapRatio(width / height);
-                }}
-                accessibilityLabel={`${event.name} floor plan`}
-              />
+            {mapUrl ? (
+              <Pressable
+                onPress={() => setPreviewUri(mapUrl)}
+                accessibilityRole="button"
+                accessibilityLabel={`Zoom ${event.name} venue map`}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <Image
+                  key={mapUrl}
+                  source={{ uri: mapUrl }}
+                  style={[styles.mapImage, { aspectRatio: mapRatio }]}
+                  contentFit="contain"
+                  onLoad={({ source: { width, height } }) => {
+                    if (width > 0 && height > 0) {
+                      setMapSize((current) =>
+                        current?.uri === mapUrl ? current : { uri: mapUrl, ratio: width / height },
+                      );
+                    }
+                  }}
+                />
+                <View pointerEvents="none" style={styles.expandMap}>
+                  <Ionicons name="expand-outline" size={20} color={theme.accent} />
+                </View>
+              </Pressable>
             ) : (
               <View style={[styles.mapImage, styles.noMap]}>
                 <ThemedText themeColor="textSecondary">
@@ -374,6 +385,9 @@ export default function VenueMapScreen() {
           )}
         </ScrollView>
       </SafeAreaView>
+      {previewUri && loadedMap?.uri === previewUri && (
+        <VenueMapPreview uri={previewUri} aspectRatio={loadedMap.ratio} onClose={() => setPreviewUri(null)} />
+      )}
     </ThemedView>
   );
 }
@@ -381,7 +395,6 @@ export default function VenueMapScreen() {
 const useStyles = createThemeStyles((theme) => StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  loading: { marginTop: Spacing.five },
 
   // Header
   header: {
@@ -422,6 +435,14 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
   mapImage: {
     width: "100%",
     aspectRatio: 3 / 2, // fallback; the photo uses mapRatio once it loads
+  },
+  expandMap: {
+    position: "absolute",
+    right: Spacing.two,
+    bottom: Spacing.two,
+    padding: Spacing.two,
+    borderRadius: Radius.medium,
+    backgroundColor: theme.surface,
   },
   noMap: {
     alignItems: "center",

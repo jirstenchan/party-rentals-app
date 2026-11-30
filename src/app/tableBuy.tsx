@@ -1,7 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
 import { BrandColors, Spacing } from "@/constants/theme";
 import {
   createTableReservation,
@@ -89,15 +89,17 @@ export default function TableBuyScreen() {
     };
   }, [eventId]);
 
-  if (loading) return <ActivityIndicator style={styles.loading} />;
-
-  if (!event || !table) {
+  if (loading || !event || !table) {
     return (
       <ThemedView style={styles.container}>
         <Stack.Screen options={{ headerShown: true, title: "Reserve table" }} />
-        <ThemedText type="small" style={styles.center}>
-          {error ?? "Table not found."}
-        </ThemedText>
+        {loading ? (
+          <EventScreenSkeleton screen="table" bottomInset={insets.bottom} />
+        ) : (
+          <ThemedText type="small" style={styles.center}>
+            {error ?? "Table not found."}
+          </ThemedText>
+        )}
       </ThemedView>
     );
   }
@@ -168,7 +170,6 @@ export default function TableBuyScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.three, gap: Spacing.two },
-  loading: { marginTop: Spacing.five },
   center: { textAlign: "center", marginTop: Spacing.five },
   sectionTitle: { fontWeight: "700", marginTop: Spacing.two },
   card: {
