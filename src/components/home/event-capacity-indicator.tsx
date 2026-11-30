@@ -6,8 +6,16 @@ import { useTheme } from "@/hooks/use-theme";
 import type { EventCapacity } from "@/lib/events-api";
 
 const statusStyles = {
-  open: { label: "Event capacity", color: "accent", surface: "accentSurface" },
-  nearlyFull: { label: "Nearly full", color: "warning", surface: "warningSurface" },
+  open: {
+    label: "Event capacity",
+    color: "progress",
+    surface: "accentSurface",
+  },
+  nearlyFull: {
+    label: "Nearly full",
+    color: "warning",
+    surface: "warningSurface",
+  },
   full: { label: "Sold out", color: "danger", surface: "dangerSurface" },
 } as const;
 
@@ -15,7 +23,8 @@ export function EventCapacityIndicator({ capacity, reserved }: EventCapacity) {
   const theme = useTheme();
   const remaining = Math.max(0, capacity - reserved);
   const filled = remaining === 0 ? 1 : reserved / capacity;
-  const status = remaining === 0 ? "full" : filled >= 0.8 ? "nearlyFull" : "open";
+  const status =
+    remaining === 0 ? "full" : filled >= 0.8 ? "nearlyFull" : "open";
   const { label, color, surface } = statusStyles[status];
   const width: DimensionValue = `${filled * 100}%`;
   const availability = `${remaining.toLocaleString()} of ${capacity.toLocaleString()} spots left`;
@@ -32,12 +41,16 @@ export function EventCapacityIndicator({ capacity, reserved }: EventCapacity) {
       style={[styles.container, { backgroundColor: theme[surface] }]}
     >
       <View style={styles.labels}>
-        <ThemedText style={[styles.label, { color: theme[color] }]}>{label}</ThemedText>
+        <ThemedText style={[styles.label, { color: theme[color] }]}>
+          {label}
+        </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.count}>
           {availability}
         </ThemedText>
       </View>
-      <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
+      <View
+        style={[styles.track, { backgroundColor: theme.backgroundSelected }]}
+      >
         <View style={[styles.fill, { width, backgroundColor: theme[color] }]} />
       </View>
     </View>

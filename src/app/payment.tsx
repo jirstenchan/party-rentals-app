@@ -22,6 +22,7 @@ import {
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
 import { BrandColors, Radius, Spacing } from "@/constants/theme";
 import { PickedImage, uploadProofImage } from "@/data/image";
 import {
@@ -249,17 +250,7 @@ export default function PaymentScreen() {
     }
   }
 
-  // Loading state.
-  if (loading) {
-    return (
-      <ThemedView style={styles.container}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <ActivityIndicator size="large" color={theme.accent} style={styles.loading} />
-      </ThemedView>
-    );
-  }
-
-  if (!payment || !reservationItemId || (expired && !submitting && !cancelling)) {
+  if (loading || !payment || !reservationItemId || (expired && !submitting && !cancelling)) {
     return (
       <ThemedView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
@@ -276,14 +267,18 @@ export default function PaymentScreen() {
             <ThemedText style={styles.headerTitle}>PAYMENT</ThemedText>
           </View>
 
-          <ThemedText type="small" style={styles.center}>
-            {expired
-              ? "The time to submit payment proof has ended."
-              : !reservationItemId
-                ? "Reservation is missing. Please return to your selection and try again."
-                : (error ?? "Reservation not found.")}
-          </ThemedText>
-          {isTablePayment && (
+          {loading ? (
+            <EventScreenSkeleton screen="payment" />
+          ) : (
+            <ThemedText type="small" style={styles.center}>
+              {expired
+                ? "The time to submit payment proof has ended."
+                : !reservationItemId
+                  ? "Reservation is missing. Please return to your selection and try again."
+                  : (error ?? "Reservation not found.")}
+            </ThemedText>
+          )}
+          {!loading && isTablePayment && (
             <Pressable
               onPress={() => router.replace("/my-tables")}
               style={styles.cancelButton}
@@ -531,9 +526,6 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  loading: {
-    marginTop: Spacing.five,
   },
   center: {
     textAlign: "center",

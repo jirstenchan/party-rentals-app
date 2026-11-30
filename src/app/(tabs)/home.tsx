@@ -237,93 +237,86 @@ export default function HomeScreen() {
             const isFavorite = favorites.includes(item.id);
 
             return (
-              <View style={styles.card}>
-                <View style={styles.cardMain}>
-                  {/* Event Cover */}
-                  {item.eventImageUrl ? (
-                    <Image
-                      source={{ uri: item.eventImageUrl }}
-                      style={styles.cover}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <View style={styles.cover} />
-                  )}
+              <View>
+                <Pressable
+                  onPress={() =>
+                    router.push({ pathname: "/event/[id]", params: { id: item.id } })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${item.name}`}
+                  accessibilityHint={
+                    item.ticketAvailability
+                      ? `${Math.max(0, item.ticketAvailability.capacity - item.ticketAvailability.reserved)} spots left`
+                      : undefined
+                  }
+                  style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+                >
+                  <View style={styles.cardMain}>
+                    {/* Event Cover */}
+                    {item.eventImageUrl ? (
+                      <Image
+                        source={{ uri: item.eventImageUrl }}
+                        style={styles.cover}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View style={styles.cover} />
+                    )}
 
-                  <View style={styles.cardBody}>
-                    {/* Event Title */}
-                    <View style={styles.titleRow}>
-                      <ThemedText style={styles.cardTitle} numberOfLines={1}>
-                        {item.name}
-                      </ThemedText>
-
-                      {/* Heart Icon - Saved Events*/}
-                      <Pressable
-                        onPress={() => toggleFavorite(item.id)}
-                        hitSlop={12}
-                        style={{ paddingTop: 1, paddingRight: 4 }}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          isFavorite ? "Remove from saved" : "Save event"
-                        }
-                      >
-                        <Ionicons
-                          name={isFavorite ? "heart" : "heart-outline"}
-                          size={24}
-                          color={theme.accent}
-                        />
-                      </Pressable>
-                    </View>
-
-                    {/* Event Date */}
-                    <View style={styles.infoRow}>
-                      <Ionicons name="calendar-outline" size={15} color={theme.textSecondary} />
-                      <ThemedText style={styles.infoText} numberOfLines={1}>
-                        {formatEventDate(item.startTime)}
-                      </ThemedText>
-                    </View>
-
-                    {/* Event Location */}
-                    <View style={[styles.infoRow, styles.rowGap]}>
-                      <Ionicons name="location-outline" size={15} color={theme.textSecondary} />
-                      <ThemedText style={styles.infoText} numberOfLines={1}>
-                        {item.location || "Location not specified"}
-                      </ThemedText>
-                    </View>
-
-                    {/* Event Footer */}
-                    <View style={[styles.footer, styles.rowGap]}>
-                      <View style={styles.infoRow}>
-                        <Ionicons name="cash-outline" size={15} color={theme.textSecondary} />
-                        <ThemedText style={styles.infoText}>
-                          View ticket prices
+                    <View style={styles.cardBody}>
+                      {/* Event Title */}
+                      <View style={[styles.titleRow, styles.eventTitleRow]}>
+                        <ThemedText style={styles.cardTitle} numberOfLines={1}>
+                          {item.name}
                         </ThemedText>
                       </View>
 
-                      <Pressable
-                        onPress={() =>
-                          router.push({
-                            pathname: "/event/[id]",
-                            params: { id: item.id },
-                          })
-                        }
-                        style={({ pressed }) => [
-                          styles.viewButton,
-                          pressed && styles.pressed,
-                        ]}
-                        accessibilityRole="button"
-                        accessibilityLabel={`View ${item.name}`}
-                      >
-                        <ThemedText style={styles.viewButtonText}>
-                          View Event
+                      {/* Event Date */}
+                      <View style={styles.infoRow}>
+                        <Ionicons name="calendar-outline" size={15} color={theme.textSecondary} />
+                        <ThemedText style={styles.infoText} numberOfLines={1}>
+                          {formatEventDate(item.startTime)}
                         </ThemedText>
-                      </Pressable>
+                      </View>
+
+                      {/* Event Location */}
+                      <View style={[styles.infoRow, styles.rowGap]}>
+                        <Ionicons name="location-outline" size={15} color={theme.textSecondary} />
+                        <ThemedText style={styles.infoText} numberOfLines={1}>
+                          {item.location || "Location not specified"}
+                        </ThemedText>
+                      </View>
+
+                      {/* Event Footer */}
+                      <View style={[styles.footer, styles.rowGap]}>
+                        <View style={styles.infoRow}>
+                          <Ionicons name="cash-outline" size={15} color={theme.textSecondary} />
+                          <ThemedText style={styles.infoText}>
+                            View ticket prices
+                          </ThemedText>
+                        </View>
+
+                        <View style={styles.viewButton}>
+                          <ThemedText style={styles.viewButtonText}>
+                            View Event
+                          </ThemedText>
+                        </View>
+                      </View>
                     </View>
                   </View>
-                </View>
-                {item.ticketAvailability && (
-                  <EventCapacityIndicator {...item.ticketAvailability} />
-                )}
+                  {item.ticketAvailability && (
+                    <EventCapacityIndicator {...item.ticketAvailability} />
+                  )}
+                </Pressable>
+                <Pressable
+                  onPress={() => toggleFavorite(item.id)}
+                  hitSlop={8}
+                  style={styles.favorite}
+                  accessibilityRole="button"
+                  accessibilityLabel={isFavorite ? "Remove from saved" : "Save event"}
+                >
+                  <Ionicons name={isFavorite ? "heart" : "heart-outline"} size={24} color={theme.accent} />
+                </Pressable>
               </View>
             );
           }}
@@ -482,6 +475,8 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     gap: 8,
     height: 24,
   },
+  eventTitleRow: { paddingRight: 38 },
+  favorite: { position: "absolute", top: 11, right: 15 },
   cardTitle: { flex: 1, fontSize: 16, lineHeight: 15, fontWeight: "700" },
   infoRow: {
     flexDirection: "row",

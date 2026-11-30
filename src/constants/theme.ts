@@ -37,6 +37,7 @@ export const Colors = {
     warningSurface: "#FDF0DA",
     success: "#166534",
     successSurface: "#DCFCE7",
+    progress: "#3DB94f",
   },
   dark: {
     background: "#15121B",
@@ -56,6 +57,7 @@ export const Colors = {
     warningSurface: "#3D2B17",
     success: "#A0E8B4",
     successSurface: "#183B2A",
+    progress: "#3DB94f",
   },
 } as const;
 
