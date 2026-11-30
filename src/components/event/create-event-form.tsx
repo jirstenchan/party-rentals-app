@@ -1,8 +1,16 @@
 import { createThemeStyles } from "@/hooks/use-theme";
 import { ConfirmCreateModal } from "@/components/event/create-event-confirmation-modal";
 import { Ionicons } from "@expo/vector-icons";
-import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from "react";
+import {
+  ActivityIndicator,
   Image,
   Pressable,
   StyleSheet,
@@ -40,7 +48,7 @@ import { addTicket, NewTicket } from "@/data/ticket";
 
 
 type Props = {
-  onCreated: () => void | Promise<void>;
+  onGoHome: () => void;
   onInvalidField: (field: ComponentRef<typeof View>) => void;
 };
 
@@ -58,10 +66,18 @@ type EventToCreate = {
   tables: NewTable[];
 };
 
-export function CreateEventForm({ onCreated, onInvalidField }: Props) {
+export function CreateEventForm({ onGoHome, onInvalidField }: Props) {
   const { theme, styles } = useStyles();
   const [eventToConfirm, setEventToConfirm] = useState<EventToCreate | null>(null);
   const creating = useRef(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [creationResult, setCreationResult] = useState<{
+    name: string;
+    incompleteTables: boolean;
+    visible: boolean;
+  } | null>(null);
+  const readyToLeave = useRef(false);
+  const showingSuccess = creationResult?.visible === true;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
@@ -80,6 +96,22 @@ export function CreateEventForm({ onCreated, onInvalidField }: Props) {
   const [tableModalVisible, setTableModalVisible] = useState(false);
   const [eventGraphicImage, setEventGraphicImage] =
     useState<PickedImage | null>(null);
+
+  const returnHome = useCallback(() => {
+    if (!readyToLeave.current) return;
+    readyToLeave.current = false;
+    setCreationResult((result) => result && { ...result, visible: false });
+    onGoHome();
+  }, [onGoHome]);
+
+  useEffect(() => {
+    if (!creationResult?.visible) return;
+    const timer = setTimeout(
+      returnHome,
+      creationResult.incompleteTables ? 5000 : 2500,
+    );
+    return () => clearTimeout(timer);
+  }, [creationResult, returnHome]);
 
   const title = name.trim();
   const summary = description.trim();
@@ -191,7 +223,8 @@ export function CreateEventForm({ onCreated, onInvalidField }: Props) {
   }
 
   function reviewEvent() {
-    if (creating.current) return;
+    if (creating.current || readyToLeave.current) return;
+    setCreationResult(null);
     setStatus("");
     const now = Date.now();
     setValidationTime(now);
@@ -230,8 +263,9 @@ export function CreateEventForm({ onCreated, onInvalidField }: Props) {
   }
 
   async function handleCreate(event: EventToCreate) {
-    if (creating.current) return;
+    if (creating.current || readyToLeave.current) return;
     creating.current = true;
+    setIsCreating(true);
     let uploadedMapPath: string | null = null;
     let uploadedQrPath: string | null = null;
     let uploadedGraphicImagePath: string | null = null;
@@ -248,8 +282,6 @@ export function CreateEventForm({ onCreated, onInvalidField }: Props) {
     }
 
     try {
-      setStatus("Creating...");
-
       const uploadedMap = await uploadEventImage(event.map);
       uploadedMapPath = uploadedMap.path;
       const uploadedQr = await uploadHostQr(event.qrPayment);
@@ -295,19 +327,13 @@ export function CreateEventForm({ onCreated, onInvalidField }: Props) {
         event.tables.map((table) => addTable({ eventId: created.id, ...table })),
       );
 
-      if (tableResults.some((r) => r.status === "rejected")) {
-        // The event exists and uses the uploaded images, so don't clean them up
-        setStatus(
-          "The event was created, but some tables couldn't be saved. You can add them again later.",
-        );
-        resetForm();
-        await onCreated();
-        return;
-      }
-
-      setStatus(`Created: ${created.name}`);
       resetForm();
-      await onCreated();
+      readyToLeave.current = true;
+      setCreationResult({
+        name: created.name,
+        incompleteTables: tableResults.some((result) => result.status === "rejected"),
+        visible: true,
+      });
     } catch (e) {
       const cleanupSucceeded = await cleanupUploadedImages();
       setStatus(
@@ -317,15 +343,10 @@ export function CreateEventForm({ onCreated, onInvalidField }: Props) {
       );
     } finally {
       creating.current = false;
+      setIsCreating(false);
+      setEventToConfirm(null);
     }
   }
-
-  const isCreating = status === "Creating...";
-  const isError =
-    !!status &&
-    !isCreating &&
-    !status.startsWith("Created:") &&
-    !status.startsWith("The event was created");
 
   return (
     <View style={styles.form}>
@@ -551,7 +572,7 @@ export function CreateEventForm({ onCreated, onInvalidField }: Props) {
       {status ? (
         <Text
           accessibilityLiveRegion="polite"
-          style={[styles.status, isError && styles.statusError]}
+          style={styles.statusError}
         >
           {status}
         </Text>
@@ -559,15 +580,23 @@ export function CreateEventForm({ onCreated, onInvalidField }: Props) {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled: isCreating, busy: isCreating }}
+        accessibilityState={{
+          disabled: isCreating || showingSuccess,
+          busy: isCreating,
+        }}
         onPress={reviewEvent}
-        disabled={isCreating}
+        disabled={isCreating || showingSuccess}
         style={({ pressed }) => [
           styles.createButton,
           (pressed || isCreating) && styles.createButtonPressed,
         ]}
       >
-        <Text style={styles.createButtonText}>Create Event</Text>
+        {isCreating && (
+          <ActivityIndicator size="small" color={BrandColors.white} />
+        )}
+        <Text style={styles.createButtonText}>
+          {isCreating ? "Creating event…" : "Create Event"}
+        </Text>
       </Pressable>
 
       {/* Modals live in an absolute host so they don't add gap below the button */}
@@ -585,14 +614,14 @@ export function CreateEventForm({ onCreated, onInvalidField }: Props) {
         />
 
         <ConfirmCreateModal
-          visible={eventToConfirm !== null}
-          onCancel={() => setEventToConfirm(null)}
-          onConfirm={() => {
-            if (eventToConfirm) {
-              setEventToConfirm(null);
-              void handleCreate(eventToConfirm);
-            }
+          visible={eventToConfirm !== null || showingSuccess}
+          creating={isCreating}
+          result={creationResult}
+          onCancel={() => {
+            if (!creating.current) setEventToConfirm(null);
           }}
+          onConfirm={() => eventToConfirm && void handleCreate(eventToConfirm)}
+          onDone={returnHome}
         />
       </View>
     </View>
@@ -702,13 +731,10 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     fontWeight: "500",
     color: theme.textSecondary,
   },
-  status: {
-    color: theme.text,
-    fontSize: 14,
-    textAlign: "center",
-  },
   statusError: {
     color: theme.danger,
+    fontSize: 14,
+    textAlign: "center",
   },
   validationError: {
     color: theme.danger,
@@ -719,6 +745,8 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     backgroundColor: BrandColors.purple,
     height: 55,
     borderRadius: Radius.large,
+    flexDirection: "row",
+    gap: 8,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 18,

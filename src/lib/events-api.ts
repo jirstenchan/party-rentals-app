@@ -2,12 +2,15 @@ import { supabase } from "@/lib/supabase";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
 
+export type EventCapacity = { capacity: number; reserved: number };
+
 export type EventDto = {
   id: string;
   name: string;
   description?: string | null;
   location?: string | null;
   capacity?: number | null;
+  ticketAvailability?: EventCapacity | null;
   startTime: string;
   endTime: string;
   status: "draft" | "published" | "cancelled";
@@ -77,11 +80,11 @@ async function getApiError(res: Response, fallback: string): Promise<Error> {
   return new Error(message ?? fallback);
 }
 
-export async function fetchEvents(scope?: "mine"): Promise<EventDto[]> {
+export async function fetchEvents(scope?: "mine", signal?: AbortSignal): Promise<EventDto[]> {
   const token = await getToken();
   const res = await fetch(
     `${API_URL}/api/events${scope ? `?scope=${scope}` : ""}`,
-    { headers: authHeaders(token) },
+    { headers: authHeaders(token), signal },
   );
 
   if (res.status === 401) throw new Error("You need to sign in to see events.");

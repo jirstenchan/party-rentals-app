@@ -1,7 +1,7 @@
 import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useRef, useState, type ComponentRef } from "react";
+import { useCallback, useRef, useState, type ComponentRef } from "react";
 import {
   Platform,
   Pressable,
@@ -17,8 +17,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CreateEventForm } from "@/components/event/create-event-form";
 import { WebBadge } from "@/components/web-badge";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
-import { deleteEvent, listMyEvents, type Event } from "@/data/event";
-import { problemFor } from "@/data/problem";
 import { useSetTabBarHidden } from "@/lib/tab-bar-visibility";
 
 export default function CreateEventScreen() {
@@ -29,9 +27,12 @@ export default function CreateEventScreen() {
   const scrollAnchor = useRef(0);
   const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  const [events, setEvents] = useState<Event[]>([]);
-  const [status, setStatus] = useState("");
   const [scrolled, setScrolled] = useState(false);
+
+  const goHome = useCallback(() => {
+    setTabBarHidden(false);
+    router.replace("/home");
+  }, [router, setTabBarHidden]);
 
   const insets = {
     top: 0,
@@ -93,24 +94,6 @@ export default function CreateEventScreen() {
     }
   }
 
-  async function handleRefresh() {
-    try {
-      setEvents(await listMyEvents());
-    } catch (e) {
-      setStatus("List failed: " + problemFor(e));
-    }
-  }
-
-  async function handleDelete(id: string) {
-    try {
-      await deleteEvent(id);
-      setStatus("Deleted");
-      await handleRefresh();
-    } catch (e) {
-      setStatus("Delete failed: " + problemFor(e));
-    }
-  }
-
   return (
     <View style={styles.screen}>
       {/* Sticky header: lives outside the ScrollView so it never scrolls away */}
@@ -126,7 +109,7 @@ export default function CreateEventScreen() {
       >
         <View style={styles.header}>
           <Pressable
-            onPress={() => router.replace("/home")}
+            onPress={goHome}
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel="Go to home"
@@ -149,7 +132,7 @@ export default function CreateEventScreen() {
       >
         <View style={styles.container}>
           <CreateEventForm
-            onCreated={handleRefresh}
+            onGoHome={goHome}
             onInvalidField={scrollToInvalidField}
           />
 
@@ -213,23 +196,5 @@ const useStyles = createThemeStyles((theme) =>
       fontWeight: "800",
     },
 
-    eventsSection: {
-      gap: 14,
-    },
-    refreshButton: {
-      alignSelf: "center",
-      paddingHorizontal: 18,
-      paddingVertical: 10,
-    },
-    refreshText: {
-      color: theme.accent,
-      fontSize: 14,
-      fontWeight: "600",
-    },
-    status: {
-      color: theme.text,
-      fontSize: 14,
-      textAlign: "center",
-    },
   }),
 );

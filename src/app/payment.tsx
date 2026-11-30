@@ -2,7 +2,7 @@ import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -89,6 +89,8 @@ export default function PaymentScreen() {
   const [error, setError] = useState<string | null>(null);
   const [proofImage, setProofImage] = useState<PickedImage | null>(null);
   const [proofSize, setProofSize] = useState<number | null>(null);
+  const pickingProof = useRef(false);
+  const paymentInProgress = useRef(false);
   const [referenceNum, setReferenceNum] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -139,9 +141,13 @@ export default function PaymentScreen() {
   }, [isTablePayment, reservationItemId, ticketId]);
 
   async function pickProofImage() {
+    if (proofImage || pickingProof.current || paymentInProgress.current) return;
+    pickingProof.current = true;
+
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
+        allowsMultipleSelection: false,
         allowsEditing: true,
         quality: 0.7,
         base64: true,
@@ -165,10 +171,13 @@ export default function PaymentScreen() {
         "Couldn't choose image",
         err instanceof Error ? err.message : "Something went wrong.",
       );
+    } finally {
+      pickingProof.current = false;
     }
   }
 
   function removeProofImage() {
+    if (paymentInProgress.current) return;
     setProofImage(null);
     setProofSize(null);
   }
@@ -182,8 +191,14 @@ export default function PaymentScreen() {
     !!referenceNum.trim();
 
   async function onSend() {
-    if (!canSend || !proofImage || tableHoldSeconds(deadline, Date.now()) === 0)
+    if (
+      paymentInProgress.current ||
+      !canSend ||
+      !proofImage ||
+      tableHoldSeconds(deadline, Date.now()) === 0
+    )
       return;
+    paymentInProgress.current = true;
     try {
       setSubmitting(true);
       setSendError(null);
@@ -211,12 +226,14 @@ export default function PaymentScreen() {
       if (isTablePayment) setSendError(message);
       else Alert.alert("Payment failed", message);
     } finally {
+      paymentInProgress.current = false;
       setSubmitting(false);
     }
   }
 
   async function cancelReservation() {
-    if (submitting || cancelling || !reservationItemId) return;
+    if (paymentInProgress.current || !reservationItemId) return;
+    paymentInProgress.current = true;
     setCancelling(true);
     setSendError(null);
     try {
@@ -227,6 +244,7 @@ export default function PaymentScreen() {
         err instanceof Error ? err.message : "Couldn't cancel this reservation.",
       );
     } finally {
+      paymentInProgress.current = false;
       setCancelling(false);
     }
   }
@@ -364,25 +382,6 @@ export default function PaymentScreen() {
             <ThemedText style={styles.sectionTitle}>
               Proof of payment
             </ThemedText>
-            <Pressable
-              onPress={pickProofImage}
-              style={({ pressed }) => [
-                styles.dropzone,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Upload proof of payment"
-            >
-              <MaterialCommunityIcons
-                name="file-upload-outline"
-                size={40}
-                color={theme.accent}
-              />
-              <ThemedText type="small" style={styles.dropzoneText}>
-                Tap to upload an image
-              </ThemedText>
-            </Pressable>
-
             {proofImage ? (
               <View style={styles.fileCard}>
                 <Image source={{ uri: proofImage.uri }} style={styles.thumb} />
@@ -404,14 +403,36 @@ export default function PaymentScreen() {
 
                 <Pressable
                   onPress={removeProofImage}
+                  disabled={submitting || cancelling}
                   hitSlop={12}
                   accessibilityRole="button"
                   accessibilityLabel="Remove image"
+                  accessibilityState={{ disabled: submitting || cancelling }}
                 >
                   <Ionicons name="close" size={24} color={theme.textSecondary} />
                 </Pressable>
               </View>
-            ) : null}
+            ) : (
+              <Pressable
+                onPress={pickProofImage}
+                disabled={cancelling}
+                style={({ pressed }) => [
+                  styles.dropzone,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Upload proof of payment"
+              >
+                <MaterialCommunityIcons
+                  name="file-upload-outline"
+                  size={40}
+                  color={theme.accent}
+                />
+                <ThemedText type="small" style={styles.dropzoneText}>
+                  Tap to upload an image
+                </ThemedText>
+              </Pressable>
+            )}
 
             {/* Important notice */}
             <View style={styles.notice}>
