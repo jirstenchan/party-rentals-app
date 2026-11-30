@@ -15,13 +15,11 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CreateEventForm } from "@/components/event/create-event-form";
-import { EventRow } from "@/components/event/event-row";
 import { WebBadge } from "@/components/web-badge";
-import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
+import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { deleteEvent, listMyEvents, type Event } from "@/data/event";
 import { problemFor } from "@/data/problem";
 import { useSetTabBarHidden } from "@/lib/tab-bar-visibility";
-
 
 export default function CreateEventScreen() {
   const { theme, styles } = useStyles();
@@ -33,21 +31,22 @@ export default function CreateEventScreen() {
 
   const [events, setEvents] = useState<Event[]>([]);
   const [status, setStatus] = useState("");
+  const [scrolled, setScrolled] = useState(false);
 
   const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
+    top: 0,
+    left: safeAreaInsets.left,
+    right: safeAreaInsets.right,
+    bottom: safeAreaInsets.bottom + Spacing.four,
   };
 
   const contentPlatformStyle = Platform.select({
     android: {
-      paddingTop: insets.top,
       paddingLeft: insets.left,
       paddingRight: insets.right,
       paddingBottom: insets.bottom,
     },
     web: {
-      paddingTop: Spacing.six,
       paddingBottom: Spacing.four,
     },
   });
@@ -57,8 +56,9 @@ export default function CreateEventScreen() {
     const content = scroll?.getInnerViewRef();
     if (!scroll || !content) return;
 
+    // The header sits outside the ScrollView, so content already starts below it.
     field.measureLayout(content, (_x, y) => {
-      scroll.scrollTo({ y: y - insets.top - Spacing.two, animated: true });
+      scroll.scrollTo({ y: Math.max(0, y - Spacing.two), animated: true });
     });
   }
 
@@ -80,6 +80,9 @@ export default function CreateEventScreen() {
       Math.max(0, contentOffset.y + contentInset.top),
     );
     const delta = offset - scrollAnchor.current;
+
+    // Header shadow appears as soon as the content moves under the header.
+    setScrolled(offset > 0);
 
     if (offset === 0) {
       scrollAnchor.current = 0;
@@ -109,16 +112,18 @@ export default function CreateEventScreen() {
   }
 
   return (
-    <ScrollView
-      ref={scrollView}
-      style={styles.scrollView}
-      keyboardShouldPersistTaps="handled"
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}
-      onScroll={handleScroll}
-      scrollEventThrottle={16}
-    >
-      <View style={styles.container}>
+    <View style={styles.screen}>
+      {/* Sticky header: lives outside the ScrollView so it never scrolls away */}
+      <View
+        style={[
+          styles.headerWrap,
+          {
+            paddingTop:
+              Platform.OS === "web" ? Spacing.six : safeAreaInsets.top,
+          },
+          scrolled && styles.headerShadow,
+        ]}
+      >
         <View style={styles.header}>
           <Pressable
             onPress={() => router.replace("/home")}
@@ -131,62 +136,100 @@ export default function CreateEventScreen() {
 
           <Text style={styles.headerTitle}>CREATE EVENT</Text>
         </View>
-
-        <CreateEventForm
-          onCreated={handleRefresh}
-          onInvalidField={scrollToInvalidField}
-        />
-
-        {Platform.OS === "web" && <WebBadge />}
       </View>
-    </ScrollView>
+
+      <ScrollView
+        ref={scrollView}
+        style={styles.scrollView}
+        keyboardShouldPersistTaps="handled"
+        contentInset={insets}
+        contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.container}>
+          <CreateEventForm
+            onCreated={handleRefresh}
+            onInvalidField={scrollToInvalidField}
+          />
+
+          {Platform.OS === "web" && <WebBadge />}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
-const useStyles = createThemeStyles((theme) => StyleSheet.create({
-  scrollView: {
-    flex: 1,
-    backgroundColor: theme.background,
-  },
-  contentContainer: {
-    flexDirection: "row",
-    justifyContent: "center",
-  },
-  container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    gap: 14,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingTop: 16,
-    paddingBottom: 6,
-  },
-  headerTitle: {
-    color: theme.accent,
-    fontSize: 22,
-    fontWeight: "800",
-  },
-  eventsSection: {
-    gap: 14,
-  },
-  refreshButton: {
-    alignSelf: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
-  refreshText: {
-    color: theme.accent,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  status: {
-    color: theme.text,
-    fontSize: 14,
-    textAlign: "center",
-  },
-}));
+const useStyles = createThemeStyles((theme) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    scrollView: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    contentContainer: {
+      flexDirection: "row",
+      justifyContent: "center",
+    },
+    container: {
+      maxWidth: MaxContentWidth,
+      flexGrow: 1,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 0,
+      gap: 14,
+    },
+
+    // Sticky header
+    headerWrap: {
+      backgroundColor: theme.background, // must be opaque so content doesn't show through
+      zIndex: 10,
+      elevation: 0,
+    },
+    headerShadow: {
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.15,
+      shadowRadius: 6,
+      elevation: 6, // Android
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      width: "100%",
+      maxWidth: MaxContentWidth,
+      alignSelf: "center",
+      paddingHorizontal: 20,
+      paddingTop: 16,
+      paddingBottom: 10,
+    },
+    headerTitle: {
+      color: theme.accent,
+      fontSize: 22,
+      fontWeight: "800",
+    },
+
+    eventsSection: {
+      gap: 14,
+    },
+    refreshButton: {
+      alignSelf: "center",
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+    },
+    refreshText: {
+      color: theme.accent,
+      fontSize: 14,
+      fontWeight: "600",
+    },
+    status: {
+      color: theme.text,
+      fontSize: 14,
+      textAlign: "center",
+    },
+  }),
+);
