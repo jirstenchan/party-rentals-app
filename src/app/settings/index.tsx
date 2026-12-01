@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LogoutConfirmationModal } from "@/components/settings/logout-confirmation-modal";
+import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Radius, Spacing } from "@/constants/theme";
@@ -168,11 +169,8 @@ const useStyles = createThemeStyles((theme) =>
 
     // Header
     header: {
-      flexDirection: "row",
-      alignItems: "center",
+      ...screenHeaderStyles.row,
       gap: 12,
-      paddingTop: 16,
-      paddingBottom: 6,
     },
     headerTitle: {
       color: theme.accent,

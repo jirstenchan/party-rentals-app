@@ -14,6 +14,7 @@ import {
   type KeyboardTypeOptions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { BrandColors } from "@/constants/theme";
@@ -226,12 +227,9 @@ export function AccountTierBadge({ tier }: { tier: AccountTier }) {
 const useStyles = createThemeStyles((theme) => StyleSheet.create({
   fill: { flex: 1 },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
+    ...screenHeaderStyles.row,
     gap: 12,
     paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 18,
   },
   heading: {
     flex: 1,

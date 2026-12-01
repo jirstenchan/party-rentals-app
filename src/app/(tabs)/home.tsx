@@ -14,9 +14,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { EventCapacityIndicator } from "@/components/home/event-capacity-indicator";
+import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { BottomTabInset, BrandColors, Radius } from "@/constants/theme";
+import { BottomTabInset, BrandColors, Radius, Spacing } from "@/constants/theme";
 import { EventDto, fetchEvents } from "@/lib/events-api";
 
 // Logo
@@ -133,10 +134,15 @@ export default function HomeScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
         {/* Header */}
         <View style={styles.header}>
-          <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+          <Image
+            source={LOGO}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="PartyLink"
+          />
 
           <View style={styles.headerIcons}>
             {HEADER_ICONS.map((h) => (
@@ -408,17 +414,14 @@ function EventListSkeleton() {
 const useStyles = createThemeStyles((theme) =>
   StyleSheet.create({
     container: { flex: 1 },
-    safeArea: { flex: 1, paddingHorizontal: 25 },
+    safeArea: { flex: 1, paddingHorizontal: Spacing.four },
 
     // Header
     header: {
-      flexDirection: "row",
-      alignItems: "center",
+      ...screenHeaderStyles.row,
       justifyContent: "space-between",
-      marginTop: -24,
-      marginBottom: -16,
     },
-    logo: { width: 180, height: 85 },
+    logo: { width: 180, height: 20, flexShrink: 1 },
     headerIcons: { flexDirection: "row", alignItems: "center", gap: 12 },
 
     // Search

@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { EventList } from "@/components/event/event-list";
+import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
@@ -52,10 +53,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   page: { flex: 1, paddingHorizontal: Spacing.four },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
+    ...screenHeaderStyles.row,
     gap: Spacing.three,
-    paddingVertical: Spacing.three,
   },
   title: { fontSize: 22, lineHeight: 30, fontWeight: "800" },
 });

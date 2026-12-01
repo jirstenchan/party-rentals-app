@@ -5,6 +5,7 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { EventList } from "@/components/event/event-list";
+import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { AccountTierBadge } from "@/components/settings/account-controls";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -71,7 +72,9 @@ export default function AccountScreen() {
         <ThemedView style={styles.profile}>
           {/* Header */}
           <View style={styles.header}>
-            <ThemedText style={styles.headerTitle}>PROFILE</ThemedText>
+            <ThemedText accessibilityRole="header" style={styles.headerTitle}>
+              PROFILE
+            </ThemedText>
             {/* Hook up the settings screen */}
             <Pressable
               onPress={() => router.push("/settings")}
@@ -223,16 +226,12 @@ const useStyles = createThemeStyles((theme) =>
 
     // Header
     header: {
-      flexDirection: "row",
-      alignItems: "center",
+      ...screenHeaderStyles.row,
       justifyContent: "space-between",
-      paddingTop: Spacing.three,
     },
     headerTitle: {
       color: theme.accent,
-      fontSize: 22,
-      lineHeight: 40,
-      fontWeight: "800",
+      ...screenHeaderStyles.title,
     },
 
     // Avatar + name
