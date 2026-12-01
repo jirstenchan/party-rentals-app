@@ -17,6 +17,7 @@ import {
   ReservationPeriodTabs,
   type ReservationPeriod,
 } from "@/components/settings/reservation-period-tabs";
+import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { MaxContentWidth, Radius, Spacing } from "@/constants/theme";
@@ -284,10 +285,8 @@ const useStyles = createThemeStyles((theme) =>
       paddingHorizontal: Spacing.three,
     },
     header: {
-      flexDirection: "row",
-      alignItems: "center",
+      ...screenHeaderStyles.row,
       gap: Spacing.two,
-      paddingVertical: Spacing.two,
     },
     heading: { flex: 1, fontSize: 24, lineHeight: 30, fontWeight: "800" },
     iconButton: {

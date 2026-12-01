@@ -1,10 +1,8 @@
 import { createThemeStyles } from "@/hooks/use-theme";
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import {
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,15 +10,16 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CreateEventForm } from "@/components/event/create-event-form";
+import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { WebBadge } from "@/components/web-badge";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useSetTabBarHidden } from "@/lib/tab-bar-visibility";
 
 export default function CreateEventScreen() {
-  const { theme, styles } = useStyles();
+  const { styles } = useStyles();
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
   const setTabBarHidden = useSetTabBarHidden();
@@ -97,29 +96,16 @@ export default function CreateEventScreen() {
   return (
     <View style={styles.screen}>
       {/* Sticky header: lives outside the ScrollView so it never scrolls away */}
-      <View
-        style={[
-          styles.headerWrap,
-          {
-            paddingTop:
-              Platform.OS === "web" ? Spacing.six : safeAreaInsets.top,
-          },
-          scrolled && styles.headerShadow,
-        ]}
+      <SafeAreaView
+        edges={["top", "left", "right"]}
+        style={[styles.headerWrap, scrolled && styles.headerShadow]}
       >
         <View style={styles.header}>
-          {/* <Pressable
-            onPress={goHome}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Go to home"
-          >
-            <Ionicons name="chevron-back" size={28} color={theme.accent} />
-          </Pressable> */}
-
-          <Text style={styles.headerTitle}>CREATE EVENT</Text>
+          <Text accessibilityRole="header" style={styles.headerTitle}>
+            CREATE EVENT
+          </Text>
         </View>
-      </View>
+      </SafeAreaView>
 
       <ScrollView
         ref={scrollView}
@@ -160,7 +146,7 @@ const useStyles = createThemeStyles((theme) =>
     container: {
       maxWidth: MaxContentWidth,
       flexGrow: 1,
-      paddingHorizontal: 20,
+      paddingHorizontal: Spacing.four,
       paddingTop: 12,
       paddingBottom: 0,
       gap: 14,
@@ -180,20 +166,15 @@ const useStyles = createThemeStyles((theme) =>
       elevation: 6, // Android
     },
     header: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
+      ...screenHeaderStyles.row,
       width: "100%",
       maxWidth: MaxContentWidth,
       alignSelf: "center",
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 10,
+      paddingHorizontal: Spacing.four,
     },
     headerTitle: {
       color: theme.accent,
-      fontSize: 22,
-      fontWeight: "800",
+      ...screenHeaderStyles.title,
     },
   }),
 );

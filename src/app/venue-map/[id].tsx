@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
@@ -398,9 +399,7 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
 
   // Header
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    height: 56,
+    ...screenHeaderStyles.row,
     paddingLeft: 16,
     paddingRight: 26,
     gap: 20,
