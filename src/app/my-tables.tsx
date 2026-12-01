@@ -53,26 +53,33 @@ function GuestList({
 }) {
   const [draft, setDraft] = useState<GuestListDraft | null>(null);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [message, setMessage] = useState<{
+    text: string;
+    error?: boolean;
+  } | null>(null);
   const saveInProgress = useRef(false);
   const nextGuestId = useRef(0);
   const capacity = booking.capacity ?? Infinity;
   const names = draft?.guests.map(({ name }) => name.trim()) ?? [];
-  const hasChanges = draft !== null && (
-    names.length !== draft.expectedNames.length ||
-    names.some((name, index) => name !== draft.expectedNames[index])
-  );
+  const hasChanges =
+    draft !== null &&
+    (names.length !== draft.expectedNames.length ||
+      names.some((name, index) => name !== draft.expectedNames[index]));
 
   function startEditing() {
     const expectedNames = booking.guestNames;
-    const guests = (expectedNames.length ? expectedNames : [""]).map((name, id) => ({ id, name }));
+    const guests = (expectedNames.length ? expectedNames : [""]).map(
+      (name, id) => ({ id, name }),
+    );
     nextGuestId.current = guests.length;
     setDraft({ expectedNames, guests });
     setMessage(null);
   }
 
   function changeGuests(update: (guests: GuestDraft[]) => GuestDraft[]) {
-    setDraft((current) => current && { ...current, guests: update(current.guests) });
+    setDraft(
+      (current) => current && { ...current, guests: update(current.guests) },
+    );
     setMessage(null);
   }
 
@@ -85,11 +92,17 @@ function GuestList({
   async function save() {
     if (!onSaved || !draft || !hasChanges || saveInProgress.current) return;
     if (names.some((name) => !name || name.length > 120)) {
-      setMessage({ error: true, text: "Enter 1 to 120 characters for each guest, or remove the empty field." });
+      setMessage({
+        error: true,
+        text: "Enter 1 to 120 characters for each guest, or remove the empty field.",
+      });
       return;
     }
     if (names.length > capacity) {
-      setMessage({ error: true, text: "Remove a guest to fit the table capacity." });
+      setMessage({
+        error: true,
+        text: "Remove a guest to fit the table capacity.",
+      });
       return;
     }
 
@@ -97,12 +110,19 @@ function GuestList({
     setSaving(true);
     setMessage(null);
     try {
-      const savedNames = await saveTableGuestNames(booking.reservationItemId, names, draft.expectedNames);
+      const savedNames = await saveTableGuestNames(
+        booking.reservationItemId,
+        names,
+        draft.expectedNames,
+      );
       onSaved(savedNames);
       setDraft(null);
       setMessage({ text: "Guest names saved." });
     } catch (err) {
-      setMessage({ error: true, text: err instanceof Error ? err.message : "Couldn't save guest names." });
+      setMessage({
+        error: true,
+        text: err instanceof Error ? err.message : "Couldn't save guest names.",
+      });
     } finally {
       saveInProgress.current = false;
       setSaving(false);
@@ -121,9 +141,13 @@ function GuestList({
                   label={`Guest ${index + 1}`}
                   value={guest.name}
                   editable={!saving}
-                  onChangeText={(name) => changeGuests((guests) =>
-                    guests.map((entry) => entry.id === guest.id ? { ...entry, name } : entry)
-                  )}
+                  onChangeText={(name) =>
+                    changeGuests((guests) =>
+                      guests.map((entry) =>
+                        entry.id === guest.id ? { ...entry, name } : entry,
+                      ),
+                    )
+                  }
                 />
               </View>
               <Pressable
@@ -131,10 +155,19 @@ function GuestList({
                 accessibilityLabel={`Remove guest ${index + 1}`}
                 accessibilityState={{ disabled: saving }}
                 disabled={saving}
-                onPress={() => changeGuests((guests) => guests.filter(({ id }) => id !== guest.id))}
-                style={({ pressed }) => [styles.removeGuest, (pressed || saving) && styles.dimmed]}
+                onPress={() =>
+                  changeGuests((guests) =>
+                    guests.filter(({ id }) => id !== guest.id),
+                  )
+                }
+                style={({ pressed }) => [
+                  styles.removeGuest,
+                  (pressed || saving) && styles.dimmed,
+                ]}
               >
-                <ThemedText type="smallBold" themeColor="danger">Remove</ThemedText>
+                <ThemedText type="smallBold" themeColor="danger">
+                  Remove
+                </ThemedText>
               </Pressable>
             </View>
           ))}
@@ -155,7 +188,12 @@ function GuestList({
             busy={saving}
             disabled={!hasChanges}
           />
-          <AccountButton label="Cancel" onPress={cancelEditing} disabled={saving} secondary />
+          <AccountButton
+            label="Cancel"
+            onPress={cancelEditing}
+            disabled={saving}
+            secondary
+          />
         </>
       ) : (
         <>
@@ -166,14 +204,20 @@ function GuestList({
           ))}
           {onSaved && (
             <AccountButton
-              label={booking.guestNames.length ? "Edit guest list" : "Add guest names"}
+              label={
+                booking.guestNames.length
+                  ? "Edit guest list"
+                  : "Add guest names"
+              }
               onPress={startEditing}
               secondary
             />
           )}
         </>
       )}
-      {message && <AccountMessage error={message.error}>{message.text}</AccountMessage>}
+      {message && (
+        <AccountMessage error={message.error}>{message.text}</AccountMessage>
+      )}
     </View>
   );
 }
@@ -188,8 +232,9 @@ export default function MyTablesScreen() {
   const request = useRef<AbortController | null>(null);
   const reservations = useMemo(
     () =>
-      bookings?.filter((booking) => booking.reservationStatus !== "Cancelled") ??
-      null,
+      bookings?.filter(
+        (booking) => booking.reservationStatus !== "Cancelled",
+      ) ?? null,
     [bookings],
   );
   const { upcoming, history } = useReservationPeriods(reservations);
@@ -211,7 +256,9 @@ export default function MyTablesScreen() {
     } catch (err) {
       if (!controller.signal.aborted) {
         setError(
-          err instanceof Error ? err.message : "Couldn't load table reservations.",
+          err instanceof Error
+            ? err.message
+            : "Couldn't load table reservations.",
         );
       }
     } finally {
@@ -232,17 +279,20 @@ export default function MyTablesScreen() {
     setError("");
     try {
       await cancelTableReservation(reservationItemId);
-      setBookings((current) =>
-        current?.map((booking) =>
-          booking.reservationItemId === reservationItemId
-            ? { ...booking, reservationStatus: "Cancelled", expiresAt: null }
-            : booking,
-        ) ?? null,
+      setBookings(
+        (current) =>
+          current?.map((booking) =>
+            booking.reservationItemId === reservationItemId
+              ? { ...booking, reservationStatus: "Cancelled", expiresAt: null }
+              : booking,
+          ) ?? null,
       );
     } catch (err) {
       await load();
       setError(
-        err instanceof Error ? err.message : "Couldn't cancel this reservation.",
+        err instanceof Error
+          ? err.message
+          : "Couldn't cancel this reservation.",
       );
     } finally {
       setCancelling(null);
@@ -264,7 +314,7 @@ export default function MyTablesScreen() {
   }
 
   return (
-    <AccountSettingsPage title="My Tables">
+    <AccountSettingsPage title="MY TABLES">
       <ReservationPeriodTabs period={period} onChange={setPeriod} />
       {bookings === null && loading ? (
         <ActivityIndicator />
@@ -287,7 +337,8 @@ export default function MyTablesScreen() {
           )}
           {visibleBookings.map((booking) => {
             const secondsLeft = tableHoldSeconds(booking.expiresAt, now);
-            const state = secondsLeft === 0 ? "Expired" : booking.reservationStatus;
+            const state =
+              secondsLeft === 0 ? "Expired" : booking.reservationStatus;
             const pending = state === "Pending";
             const canCancel = pending && !booking.paymentSubmitted;
             const needsPayment = canCancel && booking.unitPrice > 0;
@@ -301,10 +352,13 @@ export default function MyTablesScreen() {
               <AccountCard key={booking.reservationItemId}>
                 <ThemedText type="subtitle">{booking.tableLabel}</ThemedText>
                 <ThemedText type="small">
-                  {booking.eventName} · {eventDate.format(new Date(booking.eventStartTime))}
+                  {booking.eventName} ·{" "}
+                  {eventDate.format(new Date(booking.eventStartTime))}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {booking.unitPrice === 0 ? "Free" : price.format(booking.unitPrice)}
+                  {booking.unitPrice === 0
+                    ? "Free"
+                    : price.format(booking.unitPrice)}
                 </ThemedText>
                 <ThemedText type="smallBold">{status}</ThemedText>
                 {isUpcoming && needsPayment && secondsLeft !== null && (
@@ -342,7 +396,8 @@ export default function MyTablesScreen() {
                       booking={booking}
                       onSaved={
                         isUpcoming
-                          ? (names) => updateGuestNames(booking.reservationItemId, names)
+                          ? (names) =>
+                              updateGuestNames(booking.reservationItemId, names)
                           : undefined
                       }
                     />
@@ -360,6 +415,10 @@ const styles = StyleSheet.create({
   guestList: { gap: Spacing.two, marginTop: Spacing.two },
   guestRow: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.two },
   guestField: { flex: 1 },
-  removeGuest: { minHeight: 50, justifyContent: "center", paddingHorizontal: Spacing.two },
+  removeGuest: {
+    minHeight: 50,
+    justifyContent: "center",
+    paddingHorizontal: Spacing.two,
+  },
   dimmed: { opacity: 0.55 },
 });
