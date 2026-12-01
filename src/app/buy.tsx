@@ -1,10 +1,9 @@
 import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -21,14 +20,15 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
 import { BrandColors, Radius, Spacing } from "@/constants/theme";
+import { useEventEndClock } from "@/hooks/use-event-start-clock";
 import {
   createTicketReservation,
   EventDetailDto,
-  EventTableDto,
-  EventTicketDto,
   fetchEvent,
+  TicketSalesClosedError,
 } from "@/lib/events-api";
 import { setProofDraft } from "@/lib/payment-draft";
+import { getTicketPurchaseBlockReason } from "@/lib/ticket-availability";
 
 // Theme colors
 
@@ -65,30 +65,39 @@ const formatTime = (iso: string) =>
   });
 
 export default function BuyScreen() {
-  const { theme, styles } = useStyles();
-  const router = useRouter();
-  const { eventId, ticketId, tableId } = useLocalSearchParams<{
+  const { eventId, ticketId } = useLocalSearchParams<{
     eventId: string;
     ticketId: string;
-    tableId: string;
   }>();
+  return <TicketCheckout key={`${eventId}/${ticketId}`} eventId={eventId} ticketId={ticketId} />;
+}
+
+function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: string }) {
+  const { theme, styles } = useStyles();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
 
   const [event, setEvent] = useState<EventDetailDto | null>(null);
-  const [ticket, setTicket] = useState<EventTicketDto | null>(null);
-  const [table, setTable] = useState<EventTableDto | null>(null);
+  const ticket = event?.tickets.find((item) => item.ticketId === ticketId);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reserving, setReserving] = useState(false);
+  const reservationInFlight = useRef(false);
+  const [reservationError, setReservationError] = useState<Error | null>(null);
+  const now = useEventEndClock(event ? [event] : []);
+  const purchaseBlock = reservationError instanceof TicketSalesClosedError
+    ? reservationError.message
+    : event && getTicketPurchaseBlockReason(event, now);
 
   // Reserve the selected ticket and proceed to payment.
   async function proceedToPay() {
-    if (!ticket || reserving) return;
+    if (!event || !ticket || purchaseBlock || reservationInFlight.current) return;
 
+    reservationInFlight.current = true;
+    setReserving(true);
+    setReservationError(null);
     try {
-      setReserving(true);
-
       const reservation = await createTicketReservation(ticket.ticketId);
 
       if (!reservation.paymentRequired) {
@@ -111,11 +120,11 @@ export default function BuyScreen() {
         },
       });
     } catch (err) {
-      Alert.alert(
-        "Couldn't reserve ticket",
-        err instanceof Error ? err.message : "Something went wrong.",
+      setReservationError(
+        err instanceof Error ? err : new Error("Couldn't reserve this ticket."),
       );
     } finally {
+      reservationInFlight.current = false;
       setReserving(false);
     }
   }
@@ -126,15 +135,12 @@ export default function BuyScreen() {
 
     (async () => {
       try {
+        if (!eventId) return;
         const data = await fetchEvent(eventId);
 
         if (cancelled) return;
 
         setEvent(data);
-        setTicket(
-          data.tickets?.find((item) => item.ticketId === ticketId) ?? null,
-        );
-        setTable(data.tables?.find((item) => item.tableId === tableId) ?? null);
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -149,9 +155,9 @@ export default function BuyScreen() {
     return () => {
       cancelled = true;
     };
-  }, [eventId, ticketId]);
+  }, [eventId]);
 
-  if (loading || !event || !ticket) {
+  if (loading || error || !event || !ticket || purchaseBlock) {
     return (
       <ThemedView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
@@ -168,8 +174,8 @@ export default function BuyScreen() {
           {loading ? (
             <EventScreenSkeleton screen="ticket" />
           ) : (
-            <ThemedText style={styles.errorText}>
-              {error ?? "Ticket not found."}
+            <ThemedText accessibilityRole="alert" style={styles.errorText}>
+              {purchaseBlock ?? error ?? "Ticket not found."}
             </ThemedText>
           )}
         </SafeAreaView>
@@ -295,7 +301,7 @@ export default function BuyScreen() {
             </View>
 
             <Pressable
-              onPress={proceedToPay}
+              onPress={() => void proceedToPay()}
               disabled={reserving}
               style={({ pressed }) => [
                 styles.buyButton,
@@ -309,6 +315,11 @@ export default function BuyScreen() {
           </View>
 
           {/* Pending banner */}
+          {reservationError && (
+            <ThemedText accessibilityRole="alert" themeColor="danger">
+              {reservationError.message}
+            </ThemedText>
+          )}
           <View style={styles.pendingCard}>
             <Ionicons name="stopwatch-outline" size={40} color={theme.warning} />
 
@@ -338,7 +349,7 @@ export default function BuyScreen() {
           </View>
 
           <Pressable
-            onPress={proceedToPay}
+            onPress={() => void proceedToPay()}
             disabled={reserving}
             style={({ pressed }) => [
               styles.payButton,

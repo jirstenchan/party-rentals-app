@@ -61,6 +61,8 @@ function authHeaders(token: string | null): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export class TicketSalesClosedError extends Error {}
+
 // Logs the status and body of failed requests to Metro, and reads
 // `error` or `message` from the response. Remove the console lines when done debugging.
 async function getApiError(res: Response, fallback: string): Promise<Error> {
@@ -77,6 +79,7 @@ async function getApiError(res: Response, fallback: string): Promise<Error> {
     (typeof body?.message === "string" && body.message) ||
     null;
 
+  if (body?.code === "EVENT_ENDED" && message) return new TicketSalesClosedError(message);
   return new Error(message ?? fallback);
 }
 

@@ -27,6 +27,7 @@ import {
 } from "@/hooks/use-event-start-clock";
 import { useSession } from "@/hooks/use-session";
 import { EventDetailDto, EventTicketDto, fetchEvent } from "@/lib/events-api";
+import { getTicketPurchaseBlockReason } from "@/lib/ticket-availability";
 
 import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
 
@@ -173,6 +174,7 @@ export default function EventDetailsScreen() {
     event?.tickets && event.tickets.length > 0
       ? Math.min(...event.tickets.map((ticket) => ticket.ticketPrice))
       : null;
+  const ticketPurchaseBlock = event ? getTicketPurchaseBlockReason(event, eventEndClock) : null;
   const hostName = event?.host?.name;
   const avatarUrl = event?.host?.avatarUrl;
 
@@ -345,9 +347,9 @@ export default function EventDetailsScreen() {
 
                   <View style={styles.detailText}>
                     <ThemedText style={styles.detailLine}>
-                      {startingPrice !== null
+                      {ticketPurchaseBlock ?? (startingPrice !== null
                         ? `Starting at ${formatPeso(startingPrice)}`
-                        : "Ticket price unavailable"}
+                        : "Ticket price unavailable")}
                     </ThemedText>
                   </View>
                 </View>
