@@ -76,15 +76,21 @@ function TicketCard({ ticket }: { ticket: MyTicket }) {
         </ThemedText>
       </View>
 
-      <View style={[styles.cardFooter, { borderColor: theme.backgroundSelected }]}>
-        <View style={[styles.status, { backgroundColor: theme[status.background] }]}>
+      <View
+        style={[styles.cardFooter, { borderColor: theme.backgroundSelected }]}
+      >
+        <View
+          style={[styles.status, { backgroundColor: theme[status.background] }]}
+        >
           <Ionicons name={status.icon} size={16} color={theme[status.tone]} />
           <ThemedText type="smallBold" style={{ color: theme[status.tone] }}>
             {ticket.reservationStatus}
           </ThemedText>
         </View>
         <ThemedText type="smallBold">
-          {ticket.unitPrice === 0 ? "Free" : ticketPrice.format(ticket.unitPrice)}
+          {ticket.unitPrice === 0
+            ? "Free"
+            : ticketPrice.format(ticket.unitPrice)}
         </ThemedText>
       </View>
     </ThemedView>
@@ -150,7 +156,7 @@ export default function MyTicketsScreen() {
             <Ionicons name="chevron-back" size={26} color={theme.text} />
           </Pressable>
           <ThemedText accessibilityRole="header" style={styles.heading}>
-            My Tickets
+            MY TICKETS
           </ThemedText>
           <Pressable
             onPress={loadTickets}
@@ -267,79 +273,89 @@ export default function MyTicketsScreen() {
   );
 }
 
-const useStyles = createThemeStyles((theme) => StyleSheet.create({
-  fill: { flex: 1 },
-  page: {
-    flex: 1,
-    width: "100%",
-    maxWidth: MaxContentWidth,
-    alignSelf: "center",
-    paddingHorizontal: Spacing.three,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.two,
-    paddingVertical: Spacing.two,
-  },
-  heading: { flex: 1, fontSize: 24, lineHeight: 30, fontWeight: "800" },
-  iconButton: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tabs: { marginBottom: Spacing.three },
-  filters: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.two,
-    marginBottom: Spacing.three,
-  },
-  filter: {
-    minHeight: 44,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    justifyContent: "center",
-    borderRadius: Radius.full,
-  },
-  list: { gap: Spacing.three, paddingBottom: Spacing.four },
-  card: { padding: Spacing.three, borderRadius: Radius.large, gap: Spacing.three },
-  cardHeader: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
-  iconTile: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.medium,
-    backgroundColor: theme.accentSurface,
-  },
-  ticketDetails: { flex: 1 },
-  eventName: { fontSize: 18, fontWeight: "700" },
-  dateRow: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
-  date: { flex: 1 },
-  cardFooter: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: Spacing.two,
-    paddingTop: Spacing.two,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  status: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.one,
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.two,
-    borderRadius: Radius.full,
-  },
-  message: {
-    alignItems: "center",
-    gap: Spacing.two,
-    padding: Spacing.three,
-    marginTop: Spacing.three,
-  },
-  centered: { textAlign: "center" },
-}));
+const useStyles = createThemeStyles((theme) =>
+  StyleSheet.create({
+    fill: { flex: 1 },
+    page: {
+      flex: 1,
+      width: "100%",
+      maxWidth: MaxContentWidth,
+      alignSelf: "center",
+      paddingHorizontal: Spacing.three,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.two,
+      paddingVertical: Spacing.two,
+    },
+    heading: { flex: 1, fontSize: 24, lineHeight: 30, fontWeight: "800" },
+    iconButton: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tabs: { marginBottom: Spacing.three },
+    filters: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: Spacing.two,
+      marginBottom: Spacing.three,
+    },
+    filter: {
+      minHeight: 44,
+      paddingHorizontal: Spacing.three,
+      paddingVertical: Spacing.two,
+      justifyContent: "center",
+      borderRadius: Radius.full,
+    },
+    list: { gap: Spacing.three, paddingBottom: Spacing.four },
+    card: {
+      padding: Spacing.three,
+      borderRadius: Radius.large,
+      gap: Spacing.three,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.two,
+    },
+    iconTile: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: Radius.medium,
+      backgroundColor: theme.accentSurface,
+    },
+    ticketDetails: { flex: 1 },
+    eventName: { fontSize: 18, fontWeight: "700" },
+    dateRow: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+    date: { flex: 1 },
+    cardFooter: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: Spacing.two,
+      paddingTop: Spacing.two,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    status: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.one,
+      paddingVertical: Spacing.one,
+      paddingHorizontal: Spacing.two,
+      borderRadius: Radius.full,
+    },
+    message: {
+      alignItems: "center",
+      gap: Spacing.two,
+      padding: Spacing.three,
+      marginTop: Spacing.three,
+    },
+    centered: { textAlign: "center" },
+  }),
+);

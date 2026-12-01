@@ -22,12 +22,14 @@ export default function MyEventsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Go back"
             hitSlop={12}
-            onPress={() => router.canGoBack() ? router.back() : router.replace("/account")}
+            onPress={() =>
+              router.canGoBack() ? router.back() : router.replace("/account")
+            }
           >
             <Ionicons name="chevron-back" size={28} color={theme.accent} />
           </Pressable>
           <ThemedText style={styles.title} themeColor="accent">
-            {allEvents ? "All My Events" : "Upcoming Events"}
+            {allEvents ? "All My Events" : "UPCOMING EVENTS"}
           </ThemedText>
         </View>
 
@@ -36,7 +38,9 @@ export default function MyEventsScreen() {
           showStatus
           upcomingOnly={!allEvents}
           emptyText={
-            allEvents ? "You haven't created any events yet." : "You have no upcoming events."
+            allEvents
+              ? "You haven't created any events yet."
+              : "You have no upcoming events."
           }
         />
       </SafeAreaView>

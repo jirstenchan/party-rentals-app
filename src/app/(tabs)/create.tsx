@@ -108,14 +108,14 @@ export default function CreateEventScreen() {
         ]}
       >
         <View style={styles.header}>
-          <Pressable
+          {/* <Pressable
             onPress={goHome}
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel="Go to home"
           >
             <Ionicons name="chevron-back" size={28} color={theme.accent} />
-          </Pressable>
+          </Pressable> */}
 
           <Text style={styles.headerTitle}>CREATE EVENT</Text>
         </View>
@@ -195,6 +195,5 @@ const useStyles = createThemeStyles((theme) =>
       fontSize: 22,
       fontWeight: "800",
     },
-
   }),
 );

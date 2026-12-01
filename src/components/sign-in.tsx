@@ -1,38 +1,26 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  Button,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Pressable, Text, View } from "react-native";
 
+import { AuthButton, AuthField, AuthScreen, useAuthStyles } from "@/components/auth-screen";
 import { DataCollectionConsent } from "@/components/data-collection-consent";
 import { DateOfBirthField } from "@/components/date-of-birth-field";
-import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
-import { BrandColors, Spacing } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
-import { getSignupError, getSignupMetadata } from "@/lib/signup";
 import {
   isUnconfirmedEmailError,
   rememberPendingEmail,
 } from "@/lib/email-verification";
+import { getSignupError, getSignupMetadata } from "@/lib/signup";
 import { supabase } from "@/lib/supabase";
 
 export function SignIn() {
   const router = useRouter();
-  const theme = useTheme();
+  const { styles } = useAuthStyles();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -95,148 +83,85 @@ export function SignIn() {
     }
   }
 
-  const input = [
-    styles.input,
-    { color: theme.text, borderColor: theme.controlBorder },
-  ];
-
   return (
-    <ThemedView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.screen}
-        keyboardShouldPersistTaps="handled"
-      >
-        <ThemedText type="title">Party Link</ThemedText>
-        <ThemedText themeColor="textSecondary">
-          {creating ? "Create an account" : "Sign in"}
-        </ThemedText>
+    <AuthScreen
+      signingUp={creating}
+      busy={busy}
+      onSwitch={() => {
+        setCreating(!creating);
+        setProblem("");
+        setNotice("");
+      }}
+    >
+      <View style={styles.fields}>
         {creating && (
-          <>
-            <DataCollectionConsent
-              agreed={agreed}
-              onChange={setAgreed}
-              disabled={busy}
-            />
-            <TextInput
-              value={fullName}
-              onChangeText={setFullName}
-              placeholder="Full Name"
-              accessibilityLabel="Full name"
-              placeholderTextColor={theme.textSecondary}
-              autoCapitalize="words"
-              editable={!busy}
-              style={input}
-            />
-          </>
+          <AuthField
+            icon="person-outline"
+            placeholder="Full Name"
+            value={fullName}
+            onChangeText={setFullName}
+            autoCapitalize="words"
+            editable={!busy}
+          />
         )}
-        <TextInput
+        <AuthField
+          icon="mail-outline"
+          placeholder="Email"
           value={email}
           onChangeText={setEmail}
-          placeholder="Email"
-          placeholderTextColor={theme.textSecondary}
-          autoCapitalize="none"
           keyboardType="email-address"
           editable={!busy}
-          style={input}
         />
         {creating && (
-          <DateOfBirthField
-            value={dateOfBirth}
-            onChange={setDateOfBirth}
-            disabled={busy}
-          />
+          <DateOfBirthField value={dateOfBirth} onChange={setDateOfBirth} disabled={busy} />
         )}
-        <View
-          style={[styles.passwordRow, { borderColor: theme.controlBorder }]}
-        >
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            placeholder={`Password, ${creating ? 8 : 6} or more characters`}
-            placeholderTextColor={theme.textSecondary}
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
-            editable={!busy}
-            style={[styles.passwordInput, { color: theme.text }]}
-          />
-          <TouchableOpacity
-            onPress={() => setShowPassword(!showPassword)}
-            hitSlop={8}
-          >
-            <Ionicons
-              name={showPassword ? "eye-off" : "eye"}
-              size={24}
-              color={theme.textSecondary}
+        <AuthField
+          icon="lock-closed-outline"
+          placeholder="Password"
+          hint={creating ? "Use at least 8 characters." : undefined}
+          value={password}
+          onChangeText={setPassword}
+          secure
+          editable={!busy}
+        />
+        {creating && (
+          <>
+            <AuthField
+              icon="lock-closed-outline"
+              placeholder="Confirm Password"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              secure
+              editable={!busy}
             />
-          </TouchableOpacity>
-        </View>
-        {creating && (
-          <TextInput
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            placeholder="Confirm Password"
-            accessibilityLabel="Confirm password"
-            placeholderTextColor={theme.textSecondary}
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
-            editable={!busy}
-            style={input}
-          />
+            <DataCollectionConsent agreed={agreed} onChange={setAgreed} disabled={busy} />
+          </>
         )}
-        {problem !== "" && <ThemedText themeColor="danger">{problem}</ThemedText>}
-        {notice !== "" && <ThemedText themeColor="accent">{notice}</ThemedText>}
-        <Button
-          color={BrandColors.purple}
-          title={busy ? "Please wait" : creating ? "Create account" : "Sign in"}
-          onPress={submit}
-          disabled={!valid || busy}
-        />
-        <Button
-          color={BrandColors.purple}
-          title={creating ? "I have an account" : "Create an account"}
-          onPress={() => {
-            setCreating(!creating);
-            setProblem("");
-            setNotice("");
-          }}
+      </View>
+
+      {!!problem && <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text>}
+      {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
+      <AuthButton
+        label={creating ? "Signup" : "Login"}
+        onPress={submit}
+        busy={busy}
+        disabled={!valid}
+      />
+      {!creating && (
+        <Pressable
+          accessibilityRole="button"
           disabled={busy}
-        />
-        {!creating && (
-          <Button
-            color={BrandColors.purple}
-            title="Enter verification code"
-            disabled={busy}
-            onPress={() =>
-              router.push({
-                pathname: "/verify-email",
-                params: { email: email.trim() },
-              })
-            }
-          />
-        )}
-      </ScrollView>
-    </ThemedView>
+          onPress={() =>
+            router.push({
+              pathname: "/verify-email",
+              params: { email: email.trim() },
+            })
+          }
+          style={styles.switchButton}
+        >
+          <Text style={styles.link}>Enter verification code</Text>
+        </Pressable>
+      )}
+    </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  screen: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: Spacing.four,
-    gap: Spacing.three,
-  },
-  input: { borderWidth: 1, borderRadius: Spacing.two, padding: Spacing.three },
-  passwordRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderRadius: Spacing.two,
-    paddingRight: Spacing.three,
-  },
-  passwordInput: {
-    flex: 1,
-    padding: Spacing.three,
-  },
-});
