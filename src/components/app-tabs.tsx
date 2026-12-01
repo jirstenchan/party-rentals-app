@@ -58,7 +58,7 @@ export default function AppTabs() {
             title: "Home",
             tabBarIcon: ({ color }) => (
               <Image
-                source={require("@/assets/images/tabIcons/home.png")}
+                source={require("@/assets/images/tabIcons/home-hollow.png")}
                 style={{
                   width: 24,
                   height: 24,

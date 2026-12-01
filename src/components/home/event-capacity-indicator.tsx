@@ -59,7 +59,7 @@ export function EventCapacityIndicator({ capacity, reserved }: EventCapacity) {
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: Radius.medium,
+    borderRadius: Radius.small,
     paddingHorizontal: 10,
     paddingVertical: 7,
     gap: 5,
