@@ -13,11 +13,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { SaveEventButton } from "@/components/event/save-event-button";
 import { EventCapacityIndicator } from "@/components/home/event-capacity-indicator";
 import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { BottomTabInset, BrandColors, Radius, Spacing } from "@/constants/theme";
+import { isSaveableEvent, useEventEndClock } from "@/hooks/use-event-start-clock";
 import { EventDto, fetchEvents } from "@/lib/events-api";
 
 // Logo
@@ -39,7 +41,6 @@ const HEADER_ICONS = [
     icon: "notifications-outline",
     label: "Notifications",
   },
-  // { id: "saved", icon: "heart-outline", label: "Saved events" }, - remove this if saved (heart icon) is needed
 ] as const;
 
 // Format the API date for the event card.
@@ -62,7 +63,6 @@ export default function HomeScreen() {
   const router = useRouter();
 
   const [query, setQuery] = useState("");
-  const [favorites, setFavorites] = useState<string[]>([]);
 
   // Backend event data
   const [allEvents, setAllEvents] = useState<EventDto[]>([]);
@@ -70,6 +70,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
+  const eventEndClock = useEventEndClock(allEvents);
 
   // Fetch events from the backend
   const loadEvents = useCallback(async () => {
@@ -125,12 +126,6 @@ export default function HomeScreen() {
     );
   }, [allEvents, query]);
   const showSkeletons = loading && allEvents.length === 0;
-
-  // Toggle saved events
-  const toggleFavorite = (id: string) =>
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
 
   return (
     <ThemedView style={styles.container}>
@@ -241,8 +236,6 @@ export default function HomeScreen() {
             )
           }
           renderItem={({ item }) => {
-            const isFavorite = favorites.includes(item.id);
-
             return (
               <View>
                 <Pressable
@@ -333,21 +326,11 @@ export default function HomeScreen() {
                     <EventCapacityIndicator {...item.ticketAvailability} />
                   )}
                 </Pressable>
-                <Pressable
-                  onPress={() => toggleFavorite(item.id)}
-                  hitSlop={8}
+                <SaveEventButton
+                  event={item}
+                  canSave={isSaveableEvent(item, eventEndClock)}
                   style={styles.favorite}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    isFavorite ? "Remove from saved" : "Save event"
-                  }
-                >
-                  <Ionicons
-                    name={isFavorite ? "heart" : "heart-outline"}
-                    size={24}
-                    color={theme.accent}
-                  />
-                </Pressable>
+                />
               </View>
             );
           }}

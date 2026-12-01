@@ -17,10 +17,10 @@ import { useCallback, useState } from "react";
 
 // Quick actions row (UI)
 const QUICK_ACTIONS = [
-  { id: "tickets", label: "My Tickets", icon: "ticket-outline" },
-  { id: "tables", label: "My Tables", icon: "grid-outline" },
-  { id: "events", label: "My Events", icon: "calendar-outline" },
-  { id: "saved", label: "Saved", icon: "heart-outline" },
+  { href: "/my-tickets", label: "My Tickets", icon: "ticket-outline" },
+  { href: "/my-tables", label: "My Tables", icon: "grid-outline" },
+  { href: "/my-events", label: "My Events", icon: "calendar-outline" },
+  { href: "/saved-events", label: "Saved", icon: "heart-outline" },
 ] as const;
 
 export default function AccountScreen() {
@@ -144,7 +144,7 @@ export default function AccountScreen() {
                 {eventCount ?? "–"}
               </ThemedText>
               <ThemedText themeColor="textSecondary" style={styles.statLabel}>
-                Events
+                Events Created
               </ThemedText>
             </View>
             <View style={styles.stat}>
@@ -152,7 +152,7 @@ export default function AccountScreen() {
                 {reservationCount ?? "–"}
               </ThemedText>
               <ThemedText themeColor="textSecondary" style={styles.statLabel}>
-                Reservations
+                Reservations Made
               </ThemedText>
             </View>
           </View>
@@ -161,17 +161,9 @@ export default function AccountScreen() {
           <View style={styles.actionsRow}>
             {QUICK_ACTIONS.map((a) => (
               <Pressable
-                key={a.id}
+                key={a.href}
                 style={styles.action}
-                onPress={
-                  a.id === "tickets"
-                    ? () => router.push("/my-tickets")
-                    : a.id === "tables"
-                      ? () => router.push("/my-tables")
-                      : a.id === "events"
-                        ? () => router.push("/my-events")
-                        : undefined
-                }
+                onPress={() => router.push(a.href)}
                 accessibilityRole="button"
                 accessibilityLabel={a.label}
               >

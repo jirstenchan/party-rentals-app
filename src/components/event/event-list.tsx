@@ -9,9 +9,11 @@ import {
   RefreshControl,
   StyleProp,
   StyleSheet,
+  View,
   ViewStyle,
 } from "react-native";
 
+import { SaveEventButton } from "@/components/event/save-event-button";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
@@ -54,8 +56,6 @@ export function EventList({
     ? events.filter((event) => isUpcomingEvent(event, now))
     : events;
 
-  const router = useRouter();
-
   const load = useCallback(async () => {
     try {
       setError(null);
@@ -82,43 +82,87 @@ export function EventList({
   if (loading) return <ActivityIndicator style={styles.loading} />;
 
   return (
+    <EventCards
+      events={displayedEvents}
+      emptyText={error ?? emptyText}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      showStatus={showStatus}
+      style={style}
+      contentContainerStyle={contentContainerStyle}
+    />
+  );
+}
+
+export function EventCards({
+  events,
+  emptyText,
+  refreshing,
+  onRefresh,
+  showStatus,
+  showSaveButton,
+  message,
+  style,
+  contentContainerStyle,
+}: Pick<Props, "emptyText" | "showStatus" | "style" | "contentContainerStyle"> & {
+  events: readonly EventDto[];
+  refreshing: boolean;
+  onRefresh: () => void;
+  showSaveButton?: boolean;
+  message?: string | null;
+}) {
+  const router = useRouter();
+  return (
     <FlatList
       style={[styles.list, style]}
       contentContainerStyle={[styles.content, contentContainerStyle]}
-      data={displayedEvents}
+      data={events}
       keyExtractor={(item) => item.id}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
       }
       ListEmptyComponent={
-        <ThemedText type="small" style={styles.empty}>
-          {error ?? emptyText}
-        </ThemedText>
+        message ? undefined : (
+          <ThemedText type="small" style={styles.empty}>{emptyText}</ThemedText>
+        )
       }
+      ListHeaderComponent={message ? (
+        <View style={styles.message}>
+          <ThemedText accessibilityRole="alert" type="small" themeColor="danger" style={styles.centerText}>
+            {message}
+          </ThemedText>
+          <Pressable accessibilityRole="button" onPress={onRefresh} style={styles.retry}>
+            <ThemedText type="linkPrimary">Try again</ThemedText>
+          </Pressable>
+        </View>
+      ) : undefined}
       renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: "/event/[id]", params: { id: item.id } })
-          }
-          style={({ pressed }) => pressed && { opacity: 0.7 }}
-        >
-          <ThemedView type="backgroundElement" style={styles.card}>
-            <ThemedText type="default" style={styles.cardTitle}>
-              {item.name}
-            </ThemedText>
-            <ThemedText type="small">{formatDate(item.startTime)}</ThemedText>
-            {item.location ? (
-              <ThemedText type="small">{item.location}</ThemedText>
-            ) : null}
-            {item.capacity ? (
-              <ThemedText type="small">Capacity: {item.capacity}</ThemedText>
-            ) : null}
-            {showStatus && item.status !== "published" ? (
-              <ThemedText type="code">{item.status}</ThemedText>
-            ) : null}
-          </ThemedView>
-        </Pressable>
+        <View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({ pathname: "/event/[id]", params: { id: item.id } })
+            }
+            style={({ pressed }) => pressed && { opacity: 0.7 }}
+          >
+            <ThemedView type="backgroundElement" style={[styles.card, showSaveButton && styles.savedCard]}>
+              <ThemedText type="default" style={styles.cardTitle}>
+                {item.name}
+              </ThemedText>
+              <ThemedText type="small">{formatDate(item.startTime)}</ThemedText>
+              {item.location ? (
+                <ThemedText type="small">{item.location}</ThemedText>
+              ) : null}
+              {item.capacity ? (
+                <ThemedText type="small">Capacity: {item.capacity}</ThemedText>
+              ) : null}
+              {showStatus && item.status !== "published" ? (
+                <ThemedText type="code">{item.status}</ThemedText>
+              ) : null}
+            </ThemedView>
+          </Pressable>
+          {showSaveButton && <SaveEventButton event={item} style={styles.saveButton} />}
+        </View>
       )}
     />
   );
@@ -129,10 +173,23 @@ const styles = StyleSheet.create({
   content: { gap: Spacing.two, paddingBottom: Spacing.four },
   loading: { marginTop: Spacing.five },
   empty: { textAlign: "center", marginTop: Spacing.five },
+  message: { alignItems: "center", marginVertical: Spacing.three },
+  centerText: { textAlign: "center" },
+  retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: Spacing.three },
   card: {
     padding: Spacing.three,
     borderRadius: Spacing.three,
     gap: Spacing.one,
   },
   cardTitle: { fontWeight: "600" },
+  savedCard: { paddingRight: 56 },
+  saveButton: {
+    position: "absolute",
+    top: Spacing.one,
+    right: Spacing.one,
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });
