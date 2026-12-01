@@ -1,6 +1,7 @@
 // app/_layout.tsx
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import { Colors, type AppColors } from "@/constants/theme";
+import { SavedEventsProvider } from "@/hooks/use-saved-events";
 import { useSession } from "@/hooks/use-session";
 import { useThemeScheme } from "@/hooks/use-theme";
 import { OnboardingProvider, useOnboarding } from "@/lib/onboarding";
@@ -31,17 +32,19 @@ const navigationThemes = {
 };
 
 export default function RootLayout() {
+  const session = useSession();
   return (
     <OnboardingProvider>
-      <RootNavigator />
+      <SavedEventsProvider userId={session?.user.id}>
+        <RootNavigator session={session} />
+      </SavedEventsProvider>
     </OnboardingProvider>
   );
 }
 
-function RootNavigator() {
+function RootNavigator({ session }: { session: ReturnType<typeof useSession> }) {
   const scheme = useThemeScheme();
   const theme = Colors[scheme];
-  const session = useSession();
   const { seen } = useOnboarding();
 
   const loading = session === undefined || seen === undefined;
@@ -86,6 +89,7 @@ function RootNavigator() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="event" />
             <Stack.Screen name="my-events" />
+            <Stack.Screen name="saved-events" />
             <Stack.Screen name="my-tickets" />
             <Stack.Screen name="my-tables" />
             <Stack.Screen name="settings" />

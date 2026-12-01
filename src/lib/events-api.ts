@@ -61,6 +61,8 @@ function authHeaders(token: string | null): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export class TicketSalesClosedError extends Error {}
+
 // Logs the status and body of failed requests to Metro, and reads
 // `error` or `message` from the response. Remove the console lines when done debugging.
 async function getApiError(res: Response, fallback: string): Promise<Error> {
@@ -77,6 +79,7 @@ async function getApiError(res: Response, fallback: string): Promise<Error> {
     (typeof body?.message === "string" && body.message) ||
     null;
 
+  if (body?.code === "EVENT_ENDED" && message) return new TicketSalesClosedError(message);
   return new Error(message ?? fallback);
 }
 
@@ -92,16 +95,19 @@ export async function fetchEvents(scope?: "mine", signal?: AbortSignal): Promise
   return res.json();
 }
 
-export async function fetchEvent(id: string): Promise<EventDetailDto> {
+export class EventNotFoundError extends Error {}
+
+export async function fetchEvent(id: string, signal?: AbortSignal): Promise<EventDetailDto> {
   const token = await getToken();
   const res = await fetch(`${API_URL}/api/events/${id}`, {
     headers: authHeaders(token),
+    signal,
   });
 
   if (res.status === 401)
     throw new Error("You need to sign in to see this event.");
   if (res.status === 404)
-    throw new Error("This event doesn't exist or was removed.");
+    throw new EventNotFoundError("This event doesn't exist or was removed.");
   if (!res.ok) throw new Error("Couldn't load this event. Please try again.");
   const { host, hostProfile, ...data }: Omit<EventDetailDto, "host" | "tables"> & {
     host?: string | HostDto;

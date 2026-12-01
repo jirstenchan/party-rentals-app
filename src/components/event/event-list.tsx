@@ -1,6 +1,5 @@
-// src/components/event-list.tsx
 // Just the scrolling list. The screen decides the layout around it.
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -9,13 +8,14 @@ import {
   RefreshControl,
   StyleProp,
   StyleSheet,
+  View,
   ViewStyle,
 } from "react-native";
 
+import { EVENT_CARD_GAP, EventCard } from "@/components/event/event-card";
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
-import { isUpcomingEvent, useEventStartClock } from "@/hooks/use-event-start-clock";
+import { isUpcomingEvent, useEventEndClock, useEventStartClock } from "@/hooks/use-event-start-clock";
 import { EventDto, fetchEvents } from "@/lib/events-api";
 
 type Props = {
@@ -27,15 +27,6 @@ type Props = {
   contentContainerStyle?: StyleProp<ViewStyle>; // padding inside the scroll area
   //onPress?: (event: EventDto) => void;
 };
-
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
 
 export function EventList({
   scope,
@@ -53,8 +44,6 @@ export function EventList({
   const displayedEvents = upcomingOnly
     ? events.filter((event) => isUpcomingEvent(event, now))
     : events;
-
-  const router = useRouter();
 
   const load = useCallback(async () => {
     try {
@@ -82,43 +71,68 @@ export function EventList({
   if (loading) return <ActivityIndicator style={styles.loading} />;
 
   return (
+    <EventCards
+      events={displayedEvents}
+      emptyText={error ?? emptyText}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      showStatus={showStatus}
+      style={style}
+      contentContainerStyle={contentContainerStyle}
+    />
+  );
+}
+
+export function EventCards({
+  events,
+  emptyText,
+  refreshing,
+  onRefresh,
+  showStatus,
+  showSaveButton,
+  message,
+  style,
+  contentContainerStyle,
+}: Pick<Props, "emptyText" | "showStatus" | "style" | "contentContainerStyle"> & {
+  events: readonly EventDto[];
+  refreshing: boolean;
+  onRefresh: () => void;
+  showSaveButton?: boolean;
+  message?: string | null;
+}) {
+  const now = useEventEndClock(events);
+  return (
     <FlatList
       style={[styles.list, style]}
       contentContainerStyle={[styles.content, contentContainerStyle]}
-      data={displayedEvents}
+      data={events}
       keyExtractor={(item) => item.id}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
       }
       ListEmptyComponent={
-        <ThemedText type="small" style={styles.empty}>
-          {error ?? emptyText}
-        </ThemedText>
+        message ? undefined : (
+          <ThemedText type="small" style={styles.empty}>{emptyText}</ThemedText>
+        )
       }
+      ListHeaderComponent={message ? (
+        <View style={styles.message}>
+          <ThemedText accessibilityRole="alert" type="small" themeColor="danger" style={styles.centerText}>
+            {message}
+          </ThemedText>
+          <Pressable accessibilityRole="button" onPress={onRefresh} style={styles.retry}>
+            <ThemedText type="linkPrimary">Try again</ThemedText>
+          </Pressable>
+        </View>
+      ) : undefined}
       renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: "/event/[id]", params: { id: item.id } })
-          }
-          style={({ pressed }) => pressed && { opacity: 0.7 }}
-        >
-          <ThemedView type="backgroundElement" style={styles.card}>
-            <ThemedText type="default" style={styles.cardTitle}>
-              {item.name}
-            </ThemedText>
-            <ThemedText type="small">{formatDate(item.startTime)}</ThemedText>
-            {item.location ? (
-              <ThemedText type="small">{item.location}</ThemedText>
-            ) : null}
-            {item.capacity ? (
-              <ThemedText type="small">Capacity: {item.capacity}</ThemedText>
-            ) : null}
-            {showStatus && item.status !== "published" ? (
-              <ThemedText type="code">{item.status}</ThemedText>
-            ) : null}
-          </ThemedView>
-        </Pressable>
+        <EventCard
+          event={item}
+          now={now}
+          showStatus={showStatus}
+          showSaveButton={showSaveButton}
+          showStartTime
+        />
       )}
     />
   );
@@ -126,13 +140,10 @@ export function EventList({
 
 const styles = StyleSheet.create({
   list: { flex: 1 }, // fills the space left by the rest of the screen, scrolls on its own
-  content: { gap: Spacing.two, paddingBottom: Spacing.four },
+  content: { gap: EVENT_CARD_GAP, paddingBottom: Spacing.four },
   loading: { marginTop: Spacing.five },
   empty: { textAlign: "center", marginTop: Spacing.five },
-  card: {
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    gap: Spacing.one,
-  },
-  cardTitle: { fontWeight: "600" },
+  message: { alignItems: "center", marginVertical: Spacing.three },
+  centerText: { textAlign: "center" },
+  retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: Spacing.three },
 });

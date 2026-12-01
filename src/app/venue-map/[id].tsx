@@ -22,7 +22,9 @@ import { ThemedView } from "@/components/themed-view";
 import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
 import { VenueMapPreview } from "@/components/event/venue-map-preview";
 import { BrandColors, Radius, Spacing } from "@/constants/theme";
+import { useEventEndClock } from "@/hooks/use-event-start-clock";
 import { EventDetailDto, EventTicketDto, fetchEvent } from "@/lib/events-api";
+import { getTicketPurchaseBlockReason } from "@/lib/ticket-availability";
 
 const MARGIN = 25;
 
@@ -164,6 +166,7 @@ export default function VenueMapScreen() {
   const [error, setError] = useState<string | null>(null);
   const [event, setEvent] = useState<EventDetailDto | null>(null);
   const [loading, setLoading] = useState(true);
+  const now = useEventEndClock(event ? [event] : []);
 
   // Shape (width / height) of the uploaded map, read when the image loads
   const [mapSize, setMapSize] = useState<{ uri: string; ratio: number } | null>(null);
@@ -223,6 +226,7 @@ export default function VenueMapScreen() {
   }
 
   const tickets = event.tickets ?? [];
+  const purchaseBlock = getTicketPurchaseBlockReason(event, now);
   const mapUrl = event.mapUrl;
   const loadedMap = mapSize?.uri === mapUrl ? mapSize : null;
   const mapRatio = loadedMap?.ratio ?? 3 / 2;
@@ -288,15 +292,20 @@ export default function VenueMapScreen() {
           {/* Tickets */}
           <ThemedText style={styles.sectionTitle}>Tickets</ThemedText>
 
-          {tickets.length === 0 ? (
-            <ThemedText themeColor="textSecondary">
-              No tickets available yet.
+          {purchaseBlock && (
+            <ThemedText accessibilityLiveRegion="polite" themeColor="textSecondary">
+              {purchaseBlock}
             </ThemedText>
+          )}
+          {tickets.length === 0 ? (
+            !purchaseBlock && (
+              <ThemedText themeColor="textSecondary">No tickets available yet.</ThemedText>
+            )
           ) : (
             <View style={styles.cards}>
               {tickets.map((ticket) => {
-                const label = salesLabel(ticket);
-                const canBuy = isOnSale(ticket);
+                const label = purchaseBlock ? null : salesLabel(ticket);
+                const canBuy = !purchaseBlock && isOnSale(ticket);
 
                 return (
                   <View key={ticket.ticketId} style={styles.card}>
@@ -324,16 +333,18 @@ export default function VenueMapScreen() {
 
                     <BuyButton
                       disabled={!canBuy}
-                      label={`Buy ${ticket.name}`}
-                      onPress={() =>
+                      text={purchaseBlock ? "Closed" : "Buy"}
+                      label={purchaseBlock ? `Sales closed for ${ticket.name}` : `Buy ${ticket.name}`}
+                      onPress={() => {
+                        if (getTicketPurchaseBlockReason(event, Date.now())) return;
                         router.push({
                           pathname: "/buy",
                           params: {
                             eventId: event.id,
                             ticketId: ticket.ticketId,
                           },
-                        })
-                      }
+                        });
+                      }}
                     />
                   </View>
                 );

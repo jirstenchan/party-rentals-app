@@ -14,13 +14,20 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { SaveEventButton } from "@/components/event/save-event-button";
 import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { BrandColors, Radius } from "@/constants/theme";
-import { isUpcomingEvent, useEventStartClock } from "@/hooks/use-event-start-clock";
+import {
+  isSaveableEvent,
+  isUpcomingEvent,
+  useEventEndClock,
+  useEventStartClock,
+} from "@/hooks/use-event-start-clock";
 import { useSession } from "@/hooks/use-session";
 import { EventDetailDto, EventTicketDto, fetchEvent } from "@/lib/events-api";
+import { getTicketPurchaseBlockReason } from "@/lib/ticket-availability";
 
 import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
 
@@ -113,13 +120,13 @@ export default function EventDetailsScreen() {
   const session = useSession();
   const { width } = useWindowDimensions();
 
-  const [isFavorite, setIsFavorite] = useState(false);
   const [event, setEvent] = useState<EventDetailDto | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const now = useEventStartClock(event ? [event] : []);
+  const eventEndClock = useEventEndClock(event ? [event] : []);
   const canEdit = !!event && session?.user.id === event.hostId && isUpcomingEvent(event, now);
 
   const coverWidth = width - MARGIN * 2;
@@ -167,6 +174,7 @@ export default function EventDetailsScreen() {
     event?.tickets && event.tickets.length > 0
       ? Math.min(...event.tickets.map((ticket) => ticket.ticketPrice))
       : null;
+  const ticketPurchaseBlock = event ? getTicketPurchaseBlockReason(event, eventEndClock) : null;
   const hostName = event?.host?.name;
   const avatarUrl = event?.host?.avatarUrl;
 
@@ -188,20 +196,9 @@ export default function EventDetailsScreen() {
 
           <ThemedText style={styles.headerTitle}>EVENT DETAILS</ThemedText>
 
-          {/* Heart Icon - Saved Events */}
-          <Pressable
-            onPress={() => setIsFavorite((v) => !v)}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={isFavorite ? "Remove from saved" : "Save event"}
-          >
-            <Ionicons
-              name={isFavorite ? "heart" : "heart-outline"}
-              size={26}
-              color={theme.accent}
-            />
-          </Pressable>
-
+          {!loading && !error && event?.id === id && (
+            <SaveEventButton event={event} canSave={isSaveableEvent(event, eventEndClock)} size={26} />
+          )}
         </View>
 
         {/* Loading State */}
@@ -350,9 +347,9 @@ export default function EventDetailsScreen() {
 
                   <View style={styles.detailText}>
                     <ThemedText style={styles.detailLine}>
-                      {startingPrice !== null
+                      {ticketPurchaseBlock ?? (startingPrice !== null
                         ? `Starting at ${formatPeso(startingPrice)}`
-                        : "Ticket price unavailable"}
+                        : "Ticket price unavailable")}
                     </ThemedText>
                   </View>
                 </View>
