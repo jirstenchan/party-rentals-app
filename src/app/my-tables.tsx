@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import {
   AccountButton,
@@ -41,6 +41,9 @@ const reservationStatus = {
   Expired: "Table hold expired",
 };
 
+type GuestDraft = { id: number; name: string };
+type GuestListDraft = { expectedNames: string[]; guests: GuestDraft[] };
+
 function GuestList({
   booking,
   onSaved,
@@ -48,37 +51,60 @@ function GuestList({
   booking: MyTableReservation;
   onSaved?: (names: string[]) => void;
 }) {
-  const [draft, setDraft] = useState([""]);
+  const [draft, setDraft] = useState<GuestListDraft | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  const remaining =
-    booking.capacity === null
-      ? Infinity
-      : Math.max(0, booking.capacity - booking.guestNames.length);
-  const names = draft.map((name) => name.trim()).filter(Boolean);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const saveInProgress = useRef(false);
+  const nextGuestId = useRef(0);
+  const capacity = booking.capacity ?? Infinity;
+  const names = draft?.guests.map(({ name }) => name.trim()) ?? [];
+  const hasChanges = draft !== null && (
+    names.length !== draft.expectedNames.length ||
+    names.some((name, index) => name !== draft.expectedNames[index])
+  );
+
+  function startEditing() {
+    const expectedNames = booking.guestNames;
+    const guests = (expectedNames.length ? expectedNames : [""]).map((name, id) => ({ id, name }));
+    nextGuestId.current = guests.length;
+    setDraft({ expectedNames, guests });
+    setMessage(null);
+  }
+
+  function changeGuests(update: (guests: GuestDraft[]) => GuestDraft[]) {
+    setDraft((current) => current && { ...current, guests: update(current.guests) });
+    setMessage(null);
+  }
+
+  function cancelEditing() {
+    if (saveInProgress.current) return;
+    setDraft(null);
+    setMessage(null);
+  }
 
   async function save() {
-    if (!onSaved || saving || names.length === 0 || names.length > remaining)
+    if (!onSaved || !draft || !hasChanges || saveInProgress.current) return;
+    if (names.some((name) => !name || name.length > 120)) {
+      setMessage({ error: true, text: "Enter 1 to 120 characters for each guest, or remove the empty field." });
       return;
+    }
+    if (names.length > capacity) {
+      setMessage({ error: true, text: "Remove a guest to fit the table capacity." });
+      return;
+    }
+
+    saveInProgress.current = true;
     setSaving(true);
-    setError("");
-    setSaved(false);
+    setMessage(null);
     try {
-      onSaved(
-        await saveTableGuestNames(
-          booking.reservationItemId,
-          names,
-          booking.guestNames.length,
-        ),
-      );
-      setDraft([""]);
-      setSaved(true);
+      const savedNames = await saveTableGuestNames(booking.reservationItemId, names, draft.expectedNames);
+      onSaved(savedNames);
+      setDraft(null);
+      setMessage({ text: "Guest names saved." });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Couldn't save guest names.",
-      );
+      setMessage({ error: true, text: err instanceof Error ? err.message : "Couldn't save guest names." });
     } finally {
+      saveInProgress.current = false;
       setSaving(false);
     }
   }
@@ -86,33 +112,40 @@ function GuestList({
   return (
     <View style={styles.guestList}>
       <ThemedText type="smallBold">Guest names</ThemedText>
-      {booking.guestNames.map((name, index) => (
-        <ThemedText key={index} type="small">
-          {index + 1}. {name}
-        </ThemedText>
-      ))}
-      {onSaved && remaining > 0 && (
+      {onSaved && draft ? (
         <>
-          {draft.slice(0, remaining).map((name, index) => (
-            <AccountField
-              key={index}
-              label={`Guest ${booking.guestNames.length + index + 1}`}
-              value={name}
-              editable={!saving}
-              onChangeText={(text) => {
-                setDraft((current) =>
-                  current.map((value, i) => (i === index ? text : value)),
-                );
-                setSaved(false);
-                setError("");
-              }}
-            />
+          {draft.guests.map((guest, index) => (
+            <View key={guest.id} style={styles.guestRow}>
+              <View style={styles.guestField}>
+                <AccountField
+                  label={`Guest ${index + 1}`}
+                  value={guest.name}
+                  editable={!saving}
+                  onChangeText={(name) => changeGuests((guests) =>
+                    guests.map((entry) => entry.id === guest.id ? { ...entry, name } : entry)
+                  )}
+                />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove guest ${index + 1}`}
+                accessibilityState={{ disabled: saving }}
+                disabled={saving}
+                onPress={() => changeGuests((guests) => guests.filter(({ id }) => id !== guest.id))}
+                style={({ pressed }) => [styles.removeGuest, (pressed || saving) && styles.dimmed]}
+              >
+                <ThemedText type="smallBold" themeColor="danger">Remove</ThemedText>
+              </Pressable>
+            </View>
           ))}
-          {draft.length < remaining && draft.length < 255 && (
+          {draft.guests.length < capacity && (
             <AccountButton
-              label="Add another guest"
-              onPress={() => setDraft((current) => [...current, ""])}
-              disabled={saving || names.length !== draft.length}
+              label={draft.guests.length ? "Add another guest" : "Add guest"}
+              onPress={() => {
+                const id = nextGuestId.current++;
+                changeGuests((guests) => [...guests, { id, name: "" }]);
+              }}
+              disabled={saving || names.some((name) => !name)}
               secondary
             />
           )}
@@ -120,17 +153,27 @@ function GuestList({
             label="Save guest names"
             onPress={save}
             busy={saving}
-            disabled={names.length === 0 || names.length > remaining}
+            disabled={!hasChanges}
           />
+          <AccountButton label="Cancel" onPress={cancelEditing} disabled={saving} secondary />
+        </>
+      ) : (
+        <>
+          {booking.guestNames.map((name, index) => (
+            <ThemedText key={index} type="small">
+              {index + 1}. {name}
+            </ThemedText>
+          ))}
+          {onSaved && (
+            <AccountButton
+              label={booking.guestNames.length ? "Edit guest list" : "Add guest names"}
+              onPress={startEditing}
+              secondary
+            />
+          )}
         </>
       )}
-      {onSaved && remaining <= 0 && (
-        <ThemedText type="small" themeColor="textSecondary">
-          All seats have a guest name.
-        </ThemedText>
-      )}
-      {saved && <AccountMessage>Guest names saved.</AccountMessage>}
-      {error && <AccountMessage error>{error}</AccountMessage>}
+      {message && <AccountMessage error={message.error}>{message.text}</AccountMessage>}
     </View>
   );
 }
@@ -207,6 +250,9 @@ export default function MyTablesScreen() {
   }
 
   function updateGuestNames(reservationItemId: string, guestNames: string[]) {
+    // A refresh started before the save can still return the old guest names.
+    request.current?.abort();
+    setLoading(false);
     setBookings(
       (current) =>
         current?.map((booking) =>
@@ -312,4 +358,8 @@ export default function MyTablesScreen() {
 
 const styles = StyleSheet.create({
   guestList: { gap: Spacing.two, marginTop: Spacing.two },
+  guestRow: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.two },
+  guestField: { flex: 1 },
+  removeGuest: { minHeight: 50, justifyContent: "center", paddingHorizontal: Spacing.two },
+  dimmed: { opacity: 0.55 },
 });

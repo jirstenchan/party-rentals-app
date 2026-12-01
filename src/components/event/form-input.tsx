@@ -13,6 +13,7 @@ import {
 type Props = TextInputProps & {
   label?: string;
   icon?: ReactNode;
+  trailingAction?: ReactNode;
   containerStyle?: StyleProp<ViewStyle>;
   cardStyle?: StyleProp<ViewStyle>;
 };
@@ -20,18 +21,20 @@ type Props = TextInputProps & {
 export function FormInput({
   label,
   icon,
+  trailingAction,
   containerStyle,
   cardStyle,
   style,
   ...inputProps
 }: Props) {
   const { scheme, theme, styles } = useStyles();
+  const hasSideContent = !!(icon || trailingAction);
   return (
     <View style={containerStyle}>
-      <View style={[styles.card, !!icon && styles.iconCard, cardStyle]}>
+      <View style={[styles.card, hasSideContent && styles.rowCard, cardStyle]}>
         {icon}
 
-        <View style={icon ? styles.flex : undefined}>
+        <View style={hasSideContent ? styles.flex : undefined}>
           {label ? <Text style={styles.label}>{label}</Text> : null}
 
           <TextInput
@@ -41,6 +44,8 @@ export function FormInput({
             style={[styles.input, style]}
           />
         </View>
+
+        {trailingAction}
       </View>
     </View>
   );
@@ -56,7 +61,7 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     borderRadius: 14,
     backgroundColor: theme.surface,
   },
-  iconCard: {
+  rowCard: {
     flexDirection: "row",
     alignItems: "center",
   },

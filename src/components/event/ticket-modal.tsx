@@ -3,7 +3,9 @@ import { createThemeStyles } from "@/hooks/use-theme";
 import { useEffect, useState } from "react";
 import {
   Animated,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Switch,
@@ -12,7 +14,9 @@ import {
 } from "react-native";
 
 import { DateTimeField } from "@/components/event/date-time-field";
+import { EventNameField } from "@/components/event/event-name-field";
 import { FormInput } from "@/components/event/form-input";
+import { TICKET_NAME_PRESETS } from "@/data/event-name-presets";
 import { problemFor } from "@/data/problem";
 import type { NewTicket } from "@/data/ticket";
 
@@ -23,6 +27,7 @@ type Props = {
 };
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
+const ticketNames = Object.values(TICKET_NAME_PRESETS);
 
 function toDateOnly(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -146,8 +151,13 @@ export function TicketModal({ visible, onClose, onSave }: Props) {
       onShow={playPop}
       onRequestClose={onClose}
     >
-      <View style={styles.backdrop}>
-        <Animated.View
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.backdrop}
+      >
+        <Animated.ScrollView
+          contentContainerStyle={styles.form}
+          keyboardShouldPersistTaps="handled"
           style={[styles.card, { opacity, transform: [{ scale }] }]}
         >
           <Text style={styles.title}>Add ticket</Text>
@@ -156,11 +166,12 @@ export function TicketModal({ visible, onClose, onSave }: Props) {
             Fill in the details for this ticket type.
           </Text>
 
-          <FormInput
+          <EventNameField
             label="Ticket Name"
             value={name}
             onChangeText={setName}
-            placeholder="e.g. VIP"
+            presets={ticketNames}
+            disabled={!visible || saving}
             cardStyle={styles.inputCard}
           />
 
@@ -218,8 +229,8 @@ export function TicketModal({ visible, onClose, onSave }: Props) {
           >
             <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
-        </Animated.View>
-      </View>
+        </Animated.ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -232,10 +243,14 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.6)",
   },
   card: {
-    gap: 14,
-    padding: 20,
+    flexGrow: 0,
+    flexShrink: 1,
     borderRadius: 20,
     backgroundColor: theme.surface,
+  },
+  form: {
+    gap: 14,
+    padding: 20,
   },
   title: {
     color: theme.accent,

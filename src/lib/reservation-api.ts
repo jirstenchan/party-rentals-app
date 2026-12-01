@@ -99,13 +99,13 @@ export async function fetchMyTableReservations(
 export async function saveTableGuestNames(
   reservationItemId: string,
   names: string[],
-  savedCount: number,
+  expectedNames: string[],
 ): Promise<string[]> {
   const token = await getToken();
   const res = await fetch(`${API_URL}/api/reservations/tables`, {
-    method: "PATCH",
+    method: "PUT",
     headers: { "Content-Type": "application/json", ...authHeaders(token) },
-    body: JSON.stringify({ reservationItemId, names, savedCount }),
+    body: JSON.stringify({ reservationItemId, names, expectedNames }),
   });
   if (res.status === 401) throw new Error("You need to sign in.");
   const body = await res.json().catch(() => null);
