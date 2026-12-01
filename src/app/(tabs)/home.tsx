@@ -19,7 +19,6 @@ import { ThemedView } from "@/components/themed-view";
 import { BottomTabInset, BrandColors, Radius } from "@/constants/theme";
 import { EventDto, fetchEvents } from "@/lib/events-api";
 
-
 // Logo
 const LOGO = require("../../../assets/images/home/partylink-logo.png");
 const EVENT_CARD_GAP = 18;
@@ -220,7 +219,9 @@ export default function HomeScreen() {
                     </ThemedText>
 
                     <Pressable onPress={loadEvents} style={styles.retryButton}>
-                      <ThemedText style={styles.retryText}>Try Again</ThemedText>
+                      <ThemedText style={styles.retryText}>
+                        Try Again
+                      </ThemedText>
                     </Pressable>
                   </>
                 ) : (
@@ -240,7 +241,10 @@ export default function HomeScreen() {
               <View>
                 <Pressable
                   onPress={() =>
-                    router.push({ pathname: "/event/[id]", params: { id: item.id } })
+                    router.push({
+                      pathname: "/event/[id]",
+                      params: { id: item.id },
+                    })
                   }
                   accessibilityRole="button"
                   accessibilityLabel={`View ${item.name}`}
@@ -249,7 +253,10 @@ export default function HomeScreen() {
                       ? `${Math.max(0, item.ticketAvailability.capacity - item.ticketAvailability.reserved)} spots left`
                       : undefined
                   }
-                  style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+                  style={({ pressed }) => [
+                    styles.card,
+                    pressed && styles.pressed,
+                  ]}
                 >
                   <View style={styles.cardMain}>
                     {/* Event Cover */}
@@ -273,7 +280,11 @@ export default function HomeScreen() {
 
                       {/* Event Date */}
                       <View style={styles.infoRow}>
-                        <Ionicons name="calendar-outline" size={15} color={theme.textSecondary} />
+                        <Ionicons
+                          name="calendar-outline"
+                          size={15}
+                          color={theme.textSecondary}
+                        />
                         <ThemedText style={styles.infoText} numberOfLines={1}>
                           {formatEventDate(item.startTime)}
                         </ThemedText>
@@ -281,7 +292,11 @@ export default function HomeScreen() {
 
                       {/* Event Location */}
                       <View style={[styles.infoRow, styles.rowGap]}>
-                        <Ionicons name="location-outline" size={15} color={theme.textSecondary} />
+                        <Ionicons
+                          name="location-outline"
+                          size={15}
+                          color={theme.textSecondary}
+                        />
                         <ThemedText style={styles.infoText} numberOfLines={1}>
                           {item.location || "Location not specified"}
                         </ThemedText>
@@ -290,7 +305,11 @@ export default function HomeScreen() {
                       {/* Event Footer */}
                       <View style={[styles.footer, styles.rowGap]}>
                         <View style={styles.infoRow}>
-                          <Ionicons name="cash-outline" size={15} color={theme.textSecondary} />
+                          <Ionicons
+                            name="cash-outline"
+                            size={15}
+                            color={theme.textSecondary}
+                          />
                           <ThemedText style={styles.infoText}>
                             View ticket prices
                           </ThemedText>
@@ -313,9 +332,15 @@ export default function HomeScreen() {
                   hitSlop={8}
                   style={styles.favorite}
                   accessibilityRole="button"
-                  accessibilityLabel={isFavorite ? "Remove from saved" : "Save event"}
+                  accessibilityLabel={
+                    isFavorite ? "Remove from saved" : "Save event"
+                  }
                 >
-                  <Ionicons name={isFavorite ? "heart" : "heart-outline"} size={24} color={theme.accent} />
+                  <Ionicons
+                    name={isFavorite ? "heart" : "heart-outline"}
+                    size={24}
+                    color={theme.accent}
+                  />
                 </Pressable>
               </View>
             );
@@ -354,7 +379,9 @@ function EventListSkeleton() {
               </View>
               <View style={[styles.infoRow, styles.rowGap]}>
                 <View style={styles.skeletonIcon} />
-                <View style={[styles.skeletonLine, styles.skeletonMediumLine]} />
+                <View
+                  style={[styles.skeletonLine, styles.skeletonMediumLine]}
+                />
               </View>
               <View style={[styles.footer, styles.rowGap]}>
                 <View style={[styles.infoRow, styles.skeletonPriceRow]}>
@@ -378,174 +405,179 @@ function EventListSkeleton() {
   );
 }
 
-const useStyles = createThemeStyles((theme) => StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1, paddingHorizontal: 25 },
+const useStyles = createThemeStyles((theme) =>
+  StyleSheet.create({
+    container: { flex: 1 },
+    safeArea: { flex: 1, paddingHorizontal: 25 },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: -24,
-    marginBottom: -16,
-  },
-  logo: { width: 180, height: 85 },
-  headerIcons: { flexDirection: "row", alignItems: "center", gap: 12 },
+    // Header
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: -24,
+      marginBottom: -16,
+    },
+    logo: { width: 180, height: 85 },
+    headerIcons: { flexDirection: "row", alignItems: "center", gap: 12 },
 
-  // Search
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    height: 42,
-    paddingHorizontal: 10,
-    borderRadius: Radius.medium,
-    borderWidth: 1,
-    borderColor: theme.controlBorder,
-    gap: 8,
-    backgroundColor: theme.surface,
-    marginBottom: 18,
-  },
-  searchInput: { flex: 1, fontSize: 14, height: "100%", color: theme.text },
+    // Search
+    search: {
+      flexDirection: "row",
+      alignItems: "center",
+      height: 42,
+      paddingHorizontal: 10,
+      borderRadius: Radius.medium,
+      borderWidth: 1,
+      borderColor: theme.controlBorder,
+      gap: 8,
+      backgroundColor: theme.surface,
+      marginBottom: 18,
+    },
+    searchInput: { flex: 1, fontSize: 14, height: "100%", color: theme.text },
 
-  // Filters
-  filters: { flexDirection: "row", gap: 10, marginBottom: 18 },
-  filter: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    height: 34,
-    borderRadius: Radius.small,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  filterActive: { backgroundColor: BrandColors.purple, borderColor: BrandColors.purple },
-  filterText: { fontSize: 12, lineHeight: 14, fontWeight: "500" },
-  filterTextActive: { color: BrandColors.white },
+    // Filters
+    filters: { flexDirection: "row", gap: 10, marginBottom: 18 },
+    filter: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+      height: 34,
+      borderRadius: Radius.small,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    filterActive: {
+      backgroundColor: BrandColors.purple,
+      borderColor: BrandColors.purple,
+    },
+    filterText: { fontSize: 12, lineHeight: 14, fontWeight: "500" },
+    filterTextActive: { color: BrandColors.white },
 
-  // List
-  list: {
-    gap: EVENT_CARD_GAP,
-    paddingBottom: BottomTabInset + 12,
-  },
-  emptyContainer: {
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 32,
-    gap: 12,
-  },
-  empty: { textAlign: "center", fontSize: 12 },
-  retryButton: {
-    backgroundColor: BrandColors.purple,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: Radius.small,
-  },
-  retryText: {
-    color: BrandColors.white,
-    fontSize: 12,
-    fontWeight: "700",
-  },
+    // List
+    list: {
+      gap: EVENT_CARD_GAP,
+      paddingBottom: BottomTabInset + 12,
+    },
+    emptyContainer: {
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 32,
+      gap: 12,
+    },
+    empty: { textAlign: "center", fontSize: 12 },
+    retryButton: {
+      backgroundColor: BrandColors.purple,
+      paddingHorizontal: 18,
+      paddingVertical: 8,
+      borderRadius: Radius.small,
+    },
+    retryText: {
+      color: BrandColors.white,
+      fontSize: 12,
+      fontWeight: "700",
+    },
 
-  // Card
-  card: {
-    gap: 10,
-    paddingTop: 10,
-    paddingBottom: 10,
-    paddingHorizontal: 10,
-    borderRadius: Radius.large,
-    borderWidth: 1,
-    borderColor: theme.border,
-    backgroundColor: theme.surface,
-  },
-  cardMain: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  cover: {
-    width: 90,
-    height: 95,
-    borderRadius: Radius.medium,
-    backgroundColor: theme.backgroundElement,
-  },
-  cardBody: { flex: 1 },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    height: 24,
-  },
-  eventTitleRow: { paddingRight: 38 },
-  favorite: { position: "absolute", top: 11, right: 15 },
-  cardTitle: { flex: 1, fontSize: 16, lineHeight: 15, fontWeight: "700" },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    height: 16,
-  },
-  infoText: { flexShrink: 1, fontSize: 10, lineHeight: 15 },
-  rowGap: { marginTop: 7 },
-  footer: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-  },
-  viewButton: {
-    backgroundColor: BrandColors.purple,
-    paddingHorizontal: 10,
-    width: 80,
-    height: 25,
-    borderRadius: Radius.small,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  viewButtonText: {
-    color: BrandColors.white,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: "700",
-  },
+    // Card
+    card: {
+      gap: 10,
+      paddingTop: 10,
+      paddingBottom: 10,
+      paddingHorizontal: 10,
+      borderRadius: Radius.large,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.surface,
+    },
+    cardMain: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+    cover: {
+      width: 90,
+      height: 95,
+      borderRadius: Radius.medium,
+      backgroundColor: theme.backgroundElement,
+    },
+    cardBody: { flex: 1 },
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+      height: 24,
+    },
+    eventTitleRow: { paddingRight: 38 },
+    favorite: { position: "absolute", top: 11, right: 15 },
+    cardTitle: { flex: 1, fontSize: 16, lineHeight: 15, fontWeight: "700" },
+    infoRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      height: 16,
+    },
+    infoText: { flexShrink: 1, fontSize: 10, lineHeight: 15 },
+    rowGap: { marginTop: 7 },
+    footer: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+    },
+    viewButton: {
+      backgroundColor: BrandColors.purple,
+      paddingHorizontal: 10,
+      width: 80,
+      height: 25,
+      borderRadius: Radius.small,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    viewButtonText: {
+      color: BrandColors.white,
+      fontSize: 11,
+      lineHeight: 14,
+      fontWeight: "700",
+    },
 
-  skeletonList: { gap: EVENT_CARD_GAP },
-  skeletonLine: {
-    height: 8,
-    borderRadius: Radius.full,
-    backgroundColor: theme.backgroundSelected,
-  },
-  skeletonTitle: { height: 12 },
-  skeletonFavorite: {
-    width: 18,
-    height: 18,
-    marginRight: 4,
-    borderRadius: Radius.full,
-    backgroundColor: theme.backgroundElement,
-  },
-  skeletonIcon: {
-    width: 15,
-    height: 10,
-    borderRadius: Radius.small,
-    backgroundColor: theme.backgroundElement,
-  },
-  skeletonShortLine: { width: "34%" },
-  skeletonMediumLine: { width: "44%" },
-  skeletonPriceRow: { flexShrink: 1 },
-  skeletonPrice: { width: 54, flexShrink: 1 },
-  skeletonButton: { backgroundColor: theme.backgroundSelected },
-  skeletonCapacity: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: Radius.medium,
-    gap: 5,
-    backgroundColor: theme.backgroundElement,
-  },
-  skeletonCapacityLabels: {
-    height: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  skeletonTrack: { height: 5 },
+    skeletonList: { gap: EVENT_CARD_GAP },
+    skeletonLine: {
+      height: 8,
+      borderRadius: Radius.full,
+      backgroundColor: theme.backgroundSelected,
+    },
+    skeletonTitle: { height: 12 },
+    skeletonFavorite: {
+      width: 18,
+      height: 18,
+      marginRight: 4,
+      borderRadius: Radius.full,
+      backgroundColor: theme.backgroundElement,
+    },
+    skeletonIcon: {
+      width: 15,
+      height: 10,
+      borderRadius: Radius.small,
+      backgroundColor: theme.backgroundElement,
+    },
+    skeletonShortLine: { width: "34%" },
+    skeletonMediumLine: { width: "44%" },
+    skeletonPriceRow: { flexShrink: 1 },
+    skeletonPrice: { width: 54, flexShrink: 1 },
+    skeletonButton: { backgroundColor: theme.backgroundSelected },
+    skeletonCapacity: {
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderRadius: Radius.medium,
+      gap: 5,
+      backgroundColor: theme.backgroundElement,
+    },
+    skeletonCapacityLabels: {
+      height: 16,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    skeletonTrack: { height: 5 },
 
-  pressed: { opacity: 0.85 },
-}));
+    pressed: { opacity: 0.85 },
+  }),
+);
