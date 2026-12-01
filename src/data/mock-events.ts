@@ -1,6 +1,8 @@
 // Hardcoded data for the frontend build. - Will delete this later (after creating a backend for the venue map)
 // TODO: replace with real fetchers (listEvents, getEvent, listTickets, listTables).
 
+import { TABLE_NAME_PRESETS, TICKET_NAME_PRESETS } from "@/data/event-name-presets";
+
 export type Ticket = {
   id: string;
   name: string;
@@ -48,17 +50,15 @@ export function formatPeso(amount: number) {
 const DEFAULT_DESCRIPTION =
   "Good music, great drinks, and even better company. Let’s come together, enjoy the moment, and make it a night to remember!";
 
-const DEFAULT_TICKETS: Ticket[] = [
-  { id: "early-bird", name: "Early Bird Ticket", price: 1500 },
-  { id: "gen-ad", name: "Gen Ad Ticket", price: 1500 },
-  { id: "vip", name: "VIP Ticket", price: 1500 },
-];
+const DEFAULT_TICKETS: Ticket[] = Object.entries(TICKET_NAME_PRESETS).map(
+  ([id, name]) => ({ id, name, price: 1500 }),
+);
 
-const ROOFTOP_TABLES: EventTable[] = Array.from({ length: 8 }, (_, i) => ({
-  id: `table-${i + 1}`,
-  name: `Table ${i + 1}`,
+const ROOFTOP_TABLES: EventTable[] = TABLE_NAME_PRESETS.map((name, index) => ({
+  id: `table-${index + 1}`,
+  name,
   seats: 8,
-  seatsTaken: i === 0 ? 6 : 8,
+  seatsTaken: index === 0 ? 6 : 8,
   pricePerSeat: 1500,
 }));
 

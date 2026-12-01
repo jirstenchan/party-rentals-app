@@ -57,7 +57,12 @@ function Field({
 
   return (
     <View style={styles.field}>
-      <Ionicons name={icon} size={24} color={theme.text} style={styles.fieldIcon} />
+      <Ionicons
+        name={icon}
+        size={24}
+        color={theme.text}
+        style={styles.fieldIcon}
+      />
 
       <TextInput
         value={value}
@@ -444,7 +449,7 @@ export function SignIn() {
                   <Text style={styles.switchLink}>Enter verification code</Text>
                 </Pressable> */}
 
-                <SocialRow disabled={busy} />
+                {/* <SocialRow disabled={busy} /> */}
 
                 <View style={styles.switchBlock}>
                   <Text style={styles.switchText}>Don’t have an account?</Text>
@@ -463,182 +468,184 @@ export function SignIn() {
 
 /* styles */
 
-const useStyles = createThemeStyles((theme) => StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: theme.background,
-  },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 15,
-  },
+const useStyles = createThemeStyles((theme) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+    },
+    background: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    content: {
+      flexGrow: 1,
+      paddingHorizontal: 24,
+      paddingVertical: 15,
+    },
 
-  violet: {
-    color: theme.accent,
-  },
+    violet: {
+      color: theme.accent,
+    },
 
-  /* headings */
-  signupTitle: {
-    fontSize: 36,
-    fontWeight: "800",
-    color: theme.text,
-    marginTop: 26,
-  },
-  signupSubtitle: {
-    fontSize: 17,
-    fontWeight: "600",
-    color: theme.text,
-    marginTop: 8,
-  },
-  logo: {
-    width: "100%",
-    height: 225,
-    marginTop: 20,
-    transform: [{ translateX: -6 }],
-  },
-  loginTitle: {
-    fontSize: 32,
-    fontWeight: "800",
-    color: theme.accent,
-    textAlign: "center",
-    marginTop: -20,
-  },
-  loginSubtitle: {
-    fontSize: 18,
-    color: theme.text,
-    textAlign: "center",
-    marginTop: 2,
-  },
+    /* headings */
+    signupTitle: {
+      fontSize: 36,
+      fontWeight: "800",
+      color: theme.text,
+      marginTop: 26,
+    },
+    signupSubtitle: {
+      fontSize: 17,
+      fontWeight: "600",
+      color: theme.text,
+      marginTop: 8,
+    },
+    logo: {
+      width: "100%",
+      height: 225,
+      marginTop: 20,
+      transform: [{ translateX: -6 }],
+    },
+    loginTitle: {
+      fontSize: 32,
+      fontWeight: "800",
+      color: theme.accent,
+      textAlign: "center",
+      marginTop: -20,
+    },
+    loginSubtitle: {
+      fontSize: 18,
+      color: theme.text,
+      textAlign: "center",
+      marginTop: 2,
+    },
 
-  /* inputs */
-  fields: {
-    gap: 16,
-    marginTop: 32,
-  },
-  signupFields: {
-    marginBottom: 20,
-  },
-  field: {
-    height: 56,
-    borderRadius: 15,
-    borderWidth: 1.5,
-    borderColor: theme.controlBorder,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  fieldIcon: {
-    marginRight: 16,
-  },
-  fieldInput: {
-    flex: 1,
-    height: "100%",
-    fontSize: 16,
-    fontWeight: "600",
-    color: theme.text,
-  },
+    /* inputs */
+    fields: {
+      gap: 16,
+      marginTop: 32,
+    },
+    signupFields: {
+      marginBottom: 20,
+    },
+    field: {
+      height: 56,
+      borderRadius: 15,
+      borderWidth: 1.5,
+      borderColor: theme.controlBorder,
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 24,
+    },
+    fieldIcon: {
+      marginRight: 16,
+    },
+    fieldInput: {
+      flex: 1,
+      height: "100%",
+      fontSize: 16,
+      fontWeight: "600",
+      color: theme.text,
+    },
 
-  /* login extras */
-  forgot: {
-    alignSelf: "flex-end",
-    marginTop: 10,
-    marginBottom: 16,
-    marginRight: 6,
-  },
-  forgotText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: theme.accent,
-  },
+    /* login extras */
+    forgot: {
+      alignSelf: "flex-end",
+      marginTop: 10,
+      marginBottom: 16,
+      marginRight: 6,
+    },
+    forgotText: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: theme.accent,
+    },
 
-  /* messages */
-  problem: {
-    color: theme.danger,
-    fontSize: 16,
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  notice: {
-    color: theme.accent,
-    fontSize: 16,
-    textAlign: "center",
-    marginBottom: 12,
-  },
+    /* messages */
+    problem: {
+      color: theme.danger,
+      fontSize: 16,
+      textAlign: "center",
+      marginBottom: 12,
+    },
+    notice: {
+      color: theme.accent,
+      fontSize: 16,
+      textAlign: "center",
+      marginBottom: 12,
+    },
 
-  /* primary button */
-  primaryButton: {
-    height: 58,
-    borderRadius: 15,
-    backgroundColor: BrandColors.purple,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryButtonText: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#FFFFFF",
-  },
-  dimmed: {
-    opacity: 0.6,
-  },
+    /* primary button */
+    primaryButton: {
+      height: 58,
+      borderRadius: 15,
+      backgroundColor: BrandColors.purple,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    primaryButtonText: {
+      fontSize: 20,
+      fontWeight: "600",
+      color: "#FFFFFF",
+    },
+    dimmed: {
+      opacity: 0.6,
+    },
 
-  /* divider + social */
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 22,
-    gap: 16,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1.5,
-    backgroundColor: theme.border,
-  },
-  dividerText: {
-    fontSize: 16,
-    color: theme.text,
-  },
-  socialRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 54,
-    marginTop: 10,
-  },
-  socialButton: {
-    width: 58,
-    height: 58,
-    borderRadius: 30,
-    borderWidth: 1.5,
-    borderColor: theme.controlBorder,
-    backgroundColor: theme.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    /* divider + social */
+    dividerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginTop: 22,
+      gap: 16,
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1.5,
+      backgroundColor: theme.border,
+    },
+    dividerText: {
+      fontSize: 16,
+      color: theme.text,
+    },
+    socialRow: {
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 54,
+      marginTop: 10,
+    },
+    socialButton: {
+      width: 58,
+      height: 58,
+      borderRadius: 30,
+      borderWidth: 1.5,
+      borderColor: theme.controlBorder,
+      backgroundColor: theme.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  /* bottom switch */
-  switchBlock: {
-    alignItems: "center",
-    marginTop: 18,
-    gap: 4,
-  },
-  switchText: {
-    fontSize: 16,
-    color: theme.text,
-  },
-  switchLink: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: theme.accent,
-    textDecorationLine: "underline",
-  },
-  verifyLink: {
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 8,
-  },
-}));
+    /* bottom switch */
+    switchBlock: {
+      alignItems: "center",
+      marginTop: 18,
+      gap: 4,
+    },
+    switchText: {
+      fontSize: 16,
+      color: theme.text,
+    },
+    switchLink: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: theme.accent,
+      textDecorationLine: "underline",
+    },
+    verifyLink: {
+      minHeight: 44,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 8,
+    },
+  }),
+);

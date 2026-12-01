@@ -1,3 +1,4 @@
+import type { EventTableDto } from "@/lib/events-api";
 import { supabase } from "@/lib/supabase";
 
 const BASE = process.env.EXPO_PUBLIC_API_URL;
@@ -6,15 +7,6 @@ if (!BASE) throw new Error("Set EXPO_PUBLIC_API_URL in .env");
 async function authHeader() {
   const { data } = await supabase.auth.getSession();
   return { Authorization: "Bearer " + data.session?.access_token };
-}
-
-export interface EventTable {
-  ticketId: string;
-  eventId: string;
-  label: string;
-  tablePrice: number;
-  status: string;
-  capacity: number;
 }
 
 export interface AddTableInput {
@@ -81,7 +73,7 @@ export type NewTable = Omit<AddTableInput, "eventId">;
 export const listTicket = () => request<Event[]>("/api/ticket");
 
 export const addTable = (input: AddTableInput) =>
-  request<EventTable>("/api/table", {
+  request<EventTableDto>("/api/table", {
     method: "POST",
     body: JSON.stringify(input),
   });

@@ -8,16 +8,11 @@ import { EventList } from "@/components/event/event-list";
 import { AccountTierBadge } from "@/components/settings/account-controls";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import {
-  BottomTabInset,
-  Radius,
-  Spacing,
-} from "@/constants/theme";
+import { BottomTabInset, Radius, Spacing } from "@/constants/theme";
 import { useProfile } from "@/hooks/use-profile";
 import { fetchEvents } from "@/lib/events-api";
 import { fetchMyReservations } from "@/lib/reservation-api";
 import { useCallback, useState } from "react";
-
 
 // Quick actions row (UI)
 const QUICK_ACTIONS = [
@@ -49,8 +44,10 @@ export default function AccountScreen() {
             reservations.status === "fulfilled"
               ? new Set(
                   reservations.value
-                    .filter((r) =>
-                      r.reservationStatus === "Pending" || r.reservationStatus === "Confirmed",
+                    .filter(
+                      (r) =>
+                        r.reservationStatus === "Pending" ||
+                        r.reservationStatus === "Confirmed",
                     )
                     .map((r) => r.reservationId),
                 ).size
@@ -82,7 +79,11 @@ export default function AccountScreen() {
               accessibilityRole="button"
               accessibilityLabel="Settings"
             >
-              <Ionicons name="settings-outline" size={30} color={theme.accent} />
+              <Ionicons
+                name="settings-outline"
+                size={30}
+                color={theme.accent}
+              />
             </Pressable>
           </View>
 
@@ -183,7 +184,9 @@ export default function AccountScreen() {
           <View style={styles.sectionHeader}>
             <ThemedText style={styles.sectionTitle}>My Events</ThemedText>
             <Pressable
-              onPress={() => router.push({ pathname: "/my-events", params: { view: "all" } })}
+              onPress={() =>
+                router.push({ pathname: "/my-events", params: { view: "all" } })
+              }
               accessibilityRole="button"
               accessibilityLabel="See all my events"
               style={styles.seeAll}
@@ -207,151 +210,152 @@ export default function AccountScreen() {
   );
 }
 
-const useStyles = createThemeStyles((theme) => StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    paddingBottom: BottomTabInset,
-    gap: Spacing.three,
-  },
-  profile: { gap: Spacing.three },
+const useStyles = createThemeStyles((theme) =>
+  StyleSheet.create({
+    container: { flex: 1 },
+    safeArea: {
+      flex: 1,
+      paddingHorizontal: Spacing.four,
+      paddingBottom: BottomTabInset,
+      gap: Spacing.three,
+    },
+    profile: { gap: Spacing.three },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: Spacing.three,
-  },
-  headerTitle: {
-    color: theme.accent,
-    fontSize: 22,
-    lineHeight: 40,
-    fontWeight: "800",
-  },
+    // Header
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingTop: Spacing.three,
+    },
+    headerTitle: {
+      color: theme.accent,
+      fontSize: 22,
+      lineHeight: 40,
+      fontWeight: "800",
+    },
 
-  // Avatar + name
-  userRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 20,
-  },
-  avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: Radius.full,
-    borderWidth: 3,
-    borderColor: theme.accent,
-    backgroundColor: theme.accentSurface,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden", // clips the image to the circle
-  },
-  avatarImage: {
-    width: "100%",
-    height: "100%",
-  },
-  avatarLetter: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: theme.accent,
-  },
-  userInfo: {
-    flex: 1,
-    gap: 4,
-  },
-  name: {
-    fontSize: 22,
-    lineHeight: 34,
-    fontWeight: "800",
-  },
-  handle: {
-    fontSize: 16,
-    color: theme.textSecondary,
-    lineHeight: 18,
-    fontWeight: "500",
-  },
-  locationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginTop: 4,
-  },
-  locationIcon: {
-    marginLeft: -4,
-  },
-  location: {
-    fontSize: 16,
-    lineHeight: 18,
-  },
+    // Avatar + name
+    userRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 20,
+    },
+    avatar: {
+      width: 80,
+      height: 80,
+      borderRadius: Radius.full,
+      borderWidth: 3,
+      borderColor: theme.accent,
+      backgroundColor: theme.accentSurface,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden", // clips the image to the circle
+    },
+    avatarImage: {
+      width: "100%",
+      height: "100%",
+    },
+    avatarLetter: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: theme.accent,
+    },
+    userInfo: {
+      flex: 1,
+      gap: 4,
+    },
+    name: {
+      fontSize: 22,
+      lineHeight: 34,
+      fontWeight: "800",
+    },
+    handle: {
+      fontSize: 16,
+      color: theme.textSecondary,
+      lineHeight: 18,
+      fontWeight: "500",
+    },
+    locationRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      marginTop: 4,
+    },
+    locationIcon: {
+      marginLeft: -4,
+    },
+    location: {
+      fontSize: 16,
+      lineHeight: 18,
+    },
 
-  // Stats (Events & Reservations)
-  statsRow: {
-    flexDirection: "row",
-    gap: 62,
-    paddingLeft: 12,
-  },
-  stat: {
-    alignItems: "center",
-  },
-  statNumber: {
-    fontSize: 18,
-    lineHeight: 18,
-    fontWeight: "800",
-  },
-  statLabel: {
-    fontSize: 14,
-    color: theme.textSecondary,
-    lineHeight: 18,
-    fontWeight: "500",
-  },
+    // Stats (Events & Reservations)
+    statsRow: {
+      flexDirection: "row",
+      gap: 62,
+      paddingLeft: 12,
+    },
+    stat: {
+      alignItems: "center",
+    },
+    statNumber: {
+      fontSize: 18,
+      lineHeight: 18,
+      fontWeight: "800",
+    },
+    statLabel: {
+      fontSize: 14,
+      color: theme.textSecondary,
+      lineHeight: 18,
+      fontWeight: "500",
+    },
 
-  // Quick actions (My Tickets, My Events, Saved)
-  actionsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: Spacing.two,
-  },
-  action: {
-    alignItems: "center",
-    gap: 8,
-  },
-  actionCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 27,
-    backgroundColor: theme.accentSurface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  actionLabel: {
-    fontSize: 14,
-    lineHeight: 18,
-  },
+    // Quick actions (My Tickets, My Events, Saved)
+    actionsRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      marginTop: Spacing.two,
+    },
+    action: {
+      alignItems: "center",
+      gap: 8,
+    },
+    actionCircle: {
+      width: 45,
+      height: 45,
+      borderRadius: 10,
+      backgroundColor: theme.accentSurface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    actionLabel: {
+      fontSize: 14,
+      lineHeight: 18,
+    },
 
-  // History
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 0,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    lineHeight: 30,
-    fontWeight: "800",
-  },
-  seeAll: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  seeAllText: {
-    color: theme.accent,
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: "700",
-  },
-
-}));
+    // History
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 0,
+    },
+    sectionTitle: {
+      fontSize: 20,
+      lineHeight: 30,
+      fontWeight: "800",
+    },
+    seeAll: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    seeAllText: {
+      color: theme.accent,
+      fontSize: 16,
+      lineHeight: 24,
+      fontWeight: "700",
+    },
+  }),
+);

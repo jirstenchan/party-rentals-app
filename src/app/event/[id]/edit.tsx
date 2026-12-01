@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { DateTimePartField } from "@/components/event/date-time-field";
+import { TableModal } from "@/components/event/table-modal";
 import { TicketModal } from "@/components/event/ticket-modal";
 import {
   AccountButton,
@@ -13,6 +14,7 @@ import {
 import { ThemedText } from "@/components/themed-text";
 import { Spacing } from "@/constants/theme";
 import { updateEvent } from "@/data/event";
+import { addTable, type NewTable } from "@/data/table";
 import { addTicket, extendTicketDeadline, type NewTicket } from "@/data/ticket";
 import { isUpcomingEvent, useEventStartClock } from "@/hooks/use-event-start-clock";
 import { useSession } from "@/hooks/use-session";
@@ -20,6 +22,11 @@ import { useTheme } from "@/hooks/use-theme";
 import { fetchEvent, type EventDetailDto, type EventTicketDto } from "@/lib/events-api";
 
 type Feedback = { field: string; message: string; error?: boolean };
+
+const tablePriceFormat = new Intl.NumberFormat("en-PH", {
+  style: "currency",
+  currency: "PHP",
+});
 
 export default function EditEventScreen() {
   const router = useRouter();
@@ -86,6 +93,7 @@ function EventEditor({ initialEvent }: { initialEvent: EventDetailDto }) {
   const [event, setEvent] = useState(initialEvent);
   const [location, setLocation] = useState(initialEvent.location ?? "");
   const [ticketModalVisible, setTicketModalVisible] = useState(false);
+  const [tableModalVisible, setTableModalVisible] = useState(false);
   const [deadline, setDeadline] = useState<{ id: string; date: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -136,6 +144,15 @@ function EventEditor({ initialEvent }: { initialEvent: EventDetailDto }) {
       tickets: [...current.tickets, created].sort((a, b) => a.ticketPrice - b.ticketPrice),
     }));
     setFeedback({ field: "tickets", message: "Ticket option added." });
+  }
+
+  async function saveTable(table: NewTable) {
+    const created = await addTable({ ...table, eventId: event.id });
+    setEvent((current) => ({
+      ...current,
+      tables: [...current.tables, created].sort((a, b) => a.label.localeCompare(b.label)),
+    }));
+    setFeedback({ field: "tables", message: "Table added." });
   }
 
   function saveDeadline(ticket: EventTicketDto) {
@@ -243,10 +260,43 @@ function EventEditor({ initialEvent }: { initialEvent: EventDetailDto }) {
         </AccountCard>
       ))}
 
+      <View style={{ gap: Spacing.two }}>
+        <ThemedText type="smallBold">Tables</ThemedText>
+        <AccountButton
+          label="Add table"
+          onPress={() => {
+            setFeedback(null);
+            setTableModalVisible(true);
+          }}
+          disabled={busy !== null}
+          secondary
+        />
+        {feedback?.field === "tables" && <AccountMessage>{feedback.message}</AccountMessage>}
+      </View>
+
+      {event.tables.map((table) => (
+        <AccountCard key={table.tableId}>
+          <ThemedText type="smallBold">{table.label}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {table.tablePrice === 0 ? "Free" : tablePriceFormat.format(table.tablePrice)}
+          </ThemedText>
+          {table.capacity != null && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {table.capacity} {table.capacity === 1 ? "seat" : "seats"}
+            </ThemedText>
+          )}
+        </AccountCard>
+      ))}
+
       <TicketModal
         visible={ticketModalVisible}
         onClose={() => setTicketModalVisible(false)}
         onSave={saveTicket}
+      />
+      <TableModal
+        visible={tableModalVisible}
+        onClose={() => setTableModalVisible(false)}
+        onSave={saveTable}
       />
     </>
   );

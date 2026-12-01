@@ -3,14 +3,17 @@ import { createThemeStyles } from "@/hooks/use-theme";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
-  View,
 } from "react-native";
 
+import { EventNameField } from "@/components/event/event-name-field";
 import { FormInput } from "@/components/event/form-input";
+import { TABLE_NAME_PRESETS } from "@/data/event-name-presets";
 import { problemFor } from "@/data/problem";
 import type { NewTable } from "@/data/table";
 
@@ -28,6 +31,7 @@ export function TableModal({ visible, onClose, onSave }: Props) {
   const [capacity, setCapacity] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const pendingSave = useRef(false);
 
   const [mounted, setMounted] = useState(visible);
   const scale = useRef(new Animated.Value(0.8)).current;
@@ -85,29 +89,37 @@ export function TableModal({ visible, onClose, onSave }: Props) {
   }, [visible]);
 
   async function handleSave() {
-    const priceNumber = parseFloat(price);
-    const capacityNumber = parseInt(capacity, 10);
+    if (pendingSave.current) return;
 
-    if (!name.trim()) {
+    const label = name.trim();
+    const priceNumber = Number(price);
+    const capacityNumber = Number(capacity);
+
+    if (!label) {
       setError("Enter a table name.");
       return;
     }
-
-    if (Number.isNaN(priceNumber) || priceNumber < 0) {
-      setError("Enter a valid price (use 0 for free).");
+    if (label.length > 255) {
+      setError("Table name must be 255 characters or fewer.");
       return;
     }
 
-    if (Number.isNaN(capacityNumber) || capacityNumber < 1) {
-      setError("Capacity must be at least 1.");
+    if (!price || !Number.isFinite(priceNumber) || priceNumber < 0 || priceNumber > 99999999.99) {
+      setError("Enter a price from 0 to 99,999,999.99. Use 0 for a free table.");
       return;
     }
 
+    if (!Number.isInteger(capacityNumber) || capacityNumber < 1 || capacityNumber > 255) {
+      setError("Capacity must be a whole number from 1 to 255.");
+      return;
+    }
+
+    pendingSave.current = true;
+    setSaving(true);
+    setError("");
     try {
-      setSaving(true);
-
       await onSave({
-        label: name.trim(),
+        label,
         tablePrice: priceNumber,
         status: "Available",
         capacity: capacityNumber,
@@ -115,10 +127,15 @@ export function TableModal({ visible, onClose, onSave }: Props) {
 
       onClose();
     } catch (e) {
-      setError("Add failed: " + problemFor(e));
+      setError(e instanceof Error && !(e instanceof TypeError) ? e.message : problemFor(e));
     } finally {
+      pendingSave.current = false;
       setSaving(false);
     }
+  }
+
+  function cancel() {
+    if (!pendingSave.current) onClose();
   }
 
   return (
@@ -127,10 +144,15 @@ export function TableModal({ visible, onClose, onSave }: Props) {
       animationType="fade"
       transparent
       onShow={playPop}
-      onRequestClose={onClose}
+      onRequestClose={cancel}
     >
-      <View style={styles.backdrop}>
-        <Animated.View
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.backdrop}
+      >
+        <Animated.ScrollView
+          contentContainerStyle={styles.form}
+          keyboardShouldPersistTaps="handled"
           style={[styles.card, { opacity, transform: [{ scale }] }]}
         >
           <Text style={styles.title}>Add table</Text>
@@ -139,11 +161,12 @@ export function TableModal({ visible, onClose, onSave }: Props) {
             Fill in the details for this table.
           </Text>
 
-          <FormInput
+          <EventNameField
             label="Table Name"
             value={name}
             onChangeText={setName}
-            placeholder="e.g. VIP"
+            presets={TABLE_NAME_PRESETS}
+            disabled={!visible || saving}
             cardStyle={styles.inputCard}
           />
 
@@ -178,14 +201,14 @@ export function TableModal({ visible, onClose, onSave }: Props) {
           </Pressable>
 
           <Pressable
-            onPress={onClose}
+            onPress={cancel}
             disabled={saving}
             style={styles.cancelButton}
           >
             <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
-        </Animated.View>
-      </View>
+        </Animated.ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -198,10 +221,14 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.6)",
   },
   card: {
-    gap: 14,
-    padding: 20,
+    flexGrow: 0,
+    flexShrink: 1,
     borderRadius: 20,
     backgroundColor: theme.surface,
+  },
+  form: {
+    gap: 14,
+    padding: 20,
   },
   title: {
     color: theme.accent,
