@@ -1,7 +1,8 @@
 import { createThemeStyles } from "@/hooks/use-theme";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import {
+  ActivityIndicator,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,21 +13,58 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { HostVerificationModal } from "@/components/event/create-event-confirmation-modal";
 import { CreateEventForm } from "@/components/event/create-event-form";
 import { screenHeaderStyles } from "@/components/screen-header-styles";
+import { AccountButton } from "@/components/settings/account-controls";
 import { WebBadge } from "@/components/web-badge";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
+import { fetchAccountProfile } from "@/lib/account-api";
 import { useSetTabBarHidden } from "@/lib/tab-bar-visibility";
 
+type CreateAccess = "checking" | "allowed" | "blocked" | "unavailable";
+
 export default function CreateEventScreen() {
-  const { styles } = useStyles();
+  const { theme, styles } = useStyles();
   const router = useRouter();
   const safeAreaInsets = useSafeAreaInsets();
   const setTabBarHidden = useSetTabBarHidden();
   const scrollAnchor = useRef(0);
   const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
+  const profileRequest = useRef<ReturnType<typeof fetchAccountProfile> | null>(null);
 
   const [scrolled, setScrolled] = useState(false);
+  const [access, setAccess] = useState<CreateAccess>("checking");
+
+  const checkAccess = useCallback(() => {
+    const request = fetchAccountProfile();
+    profileRequest.current = request;
+
+    request.then(
+      (profile) => {
+        if (profileRequest.current === request) {
+          setAccess(profile.tier === "verified_host" ? "allowed" : "blocked");
+        }
+      },
+      () => {
+        if (profileRequest.current === request) {
+          setAccess((current) => (current === "allowed" ? current : "unavailable"));
+        }
+      },
+    );
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      checkAccess();
+      return () => {
+        profileRequest.current = null;
+        // Keep the form and its draft mounted when a host switches tabs.
+        setAccess((current) => (current === "allowed" ? current : "checking"));
+      };
+    }, [checkAccess]),
+  );
+
 
   const goHome = useCallback(() => {
     setTabBarHidden(false);
@@ -107,24 +145,49 @@ export default function CreateEventScreen() {
         </View>
       </SafeAreaView>
 
-      <ScrollView
-        ref={scrollView}
-        style={styles.scrollView}
-        keyboardShouldPersistTaps="handled"
-        contentInset={insets}
-        contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}
-        onScroll={handleScroll}
-        scrollEventThrottle={16}
-      >
-        <View style={styles.container}>
-          <CreateEventForm
-            onGoHome={goHome}
-            onInvalidField={scrollToInvalidField}
-          />
+      {access === "allowed" && (
+        <ScrollView
+          ref={scrollView}
+          style={styles.scrollView}
+          keyboardShouldPersistTaps="handled"
+          contentInset={insets}
+          contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+        >
+          <View style={styles.container}>
+            <CreateEventForm
+              onGoHome={goHome}
+              onInvalidField={scrollToInvalidField}
+            />
 
-          {Platform.OS === "web" && <WebBadge />}
+            {Platform.OS === "web" && <WebBadge />}
+          </View>
+        </ScrollView>
+      )}
+      {access === "checking" && (
+        <View style={styles.accessStatus}>
+          <ActivityIndicator
+            accessibilityLabel="Checking host verification"
+            color={theme.accent}
+          />
         </View>
-      </ScrollView>
+      )}
+      {access === "unavailable" && (
+        <View style={styles.accessStatus}>
+          <Text style={styles.accessMessage}>
+            Could not check your host verification.
+          </Text>
+          <AccountButton
+            label="Try again"
+            onPress={() => {
+              setAccess("checking");
+              checkAccess();
+            }}
+          />
+        </View>
+      )}
+      <HostVerificationModal visible={access === "blocked"} onClose={goHome} />
     </View>
   );
 }
@@ -134,6 +197,17 @@ const useStyles = createThemeStyles((theme) =>
     screen: {
       flex: 1,
       backgroundColor: theme.background,
+    },
+    accessStatus: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: Spacing.four,
+      gap: Spacing.three,
+    },
+    accessMessage: {
+      color: theme.text,
+      textAlign: "center",
     },
     scrollView: {
       flex: 1,

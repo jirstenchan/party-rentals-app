@@ -22,6 +22,51 @@ type ConfirmCreateModalProps = {
   onDone: () => void;
 };
 
+export function HostVerificationModal({
+  visible,
+  onClose,
+}: {
+  visible: boolean;
+  onClose: () => void;
+}) {
+  const { theme, styles } = useStyles();
+
+  return (
+    <Modal
+      transparent
+      animationType="fade"
+      visible={visible}
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.backdrop}>
+        <View style={styles.sheet} accessibilityViewIsModal>
+          <View style={styles.iconCircle} aria-hidden>
+            <Ionicons name="lock-closed-outline" size={38} color={theme.accent} />
+          </View>
+          <Text accessibilityRole="header" style={styles.title}>
+            Host verification required
+          </Text>
+          <Text style={styles.question}>Only verified hosts can create events.</Text>
+          <View style={styles.buttonRow}>
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.button,
+                styles.confirmButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.buttonText, styles.confirmText]}>Got it</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export function ConfirmCreateModal({
   visible,
   creating,

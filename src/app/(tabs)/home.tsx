@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EVENT_CARD_GAP, EventCard, EventListSkeleton } from "@/components/event/event-card";
 import { screenHeaderStyles } from "@/components/screen-header-styles";
@@ -42,6 +42,7 @@ const HEADER_ICONS = [
 
 export default function HomeScreen() {
   const { scheme, theme, styles } = useStyles();
+  const { bottom } = useSafeAreaInsets();
 
   const [query, setQuery] = useState("");
 
@@ -181,7 +182,10 @@ export default function HomeScreen() {
           data={events}
           keyExtractor={(item) => item.id}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[
+            styles.list,
+            { paddingBottom: bottom + BottomTabInset + 12 },
+          ]}
           refreshControl={
             <RefreshControl
               refreshing={refreshing && !showSkeletons}
@@ -276,7 +280,6 @@ const useStyles = createThemeStyles((theme) =>
     // List
     list: {
       gap: EVENT_CARD_GAP,
-      paddingBottom: BottomTabInset + 12,
     },
     emptyContainer: {
       alignItems: "center",

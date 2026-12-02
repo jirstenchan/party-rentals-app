@@ -5,7 +5,7 @@ import { openBrowserAsync } from "expo-web-browser";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { COLLECTION_NOTICE, LEGAL_VERSION } from "@/lib/signup";
+import { LEGAL_VERSION } from "@/lib/signup";
 
 type Props = {
   agreed: boolean;
@@ -17,7 +17,7 @@ export function DataCollectionConsent({ agreed, onChange, disabled }: Props) {
   const { styles } = useStyles();
   const [problem, setProblem] = useState("");
 
-  async function openNotice(page: "terms" | "privacy") {
+  async function openNotice(page: "terms" | "privacy" | "privacy#data-collection") {
     const website = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
     setProblem("");
     try {
@@ -29,32 +29,39 @@ export function DataCollectionConsent({ agreed, onChange, disabled }: Props) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Before you create an account</Text>
-      <Text style={styles.text}>{COLLECTION_NOTICE}</Text>
       <Pressable
         onPress={() => onChange(!agreed)}
         disabled={disabled}
         style={styles.row}
         accessibilityRole="checkbox"
-        accessibilityLabel={`I agree to this data collection notice and the terms and privacy notice (${LEGAL_VERSION}).`}
+        accessibilityLabel={`I agree to the data collection notice, terms, and privacy notice (${LEGAL_VERSION}).`}
         accessibilityState={{ checked: agreed, disabled: !!disabled }}
       >
         <View style={[styles.checkbox, agreed && styles.checked]}>
           {agreed && <Ionicons name="checkmark" size={20} color="#FFFFFF" />}
         </View>
         <Text style={[styles.text, styles.agreement]}>
-          I agree to this data collection notice and the terms and privacy notice{" "}
+          I agree to the data collection notice, terms, and privacy notice{" "}
           ({LEGAL_VERSION}).
         </Text>
       </Pressable>
       <View style={styles.links}>
+        <Pressable
+          onPress={() => openNotice("privacy#data-collection")}
+          disabled={disabled}
+          accessibilityRole="link"
+          accessibilityLabel="Read data collection notice"
+          style={styles.linkButton}
+        >
+          <Text style={styles.link}>Data collection</Text>
+        </Pressable>
         <Pressable
           onPress={() => openNotice("terms")}
           disabled={disabled}
           accessibilityRole="link"
           style={styles.linkButton}
         >
-          <Text style={styles.link}>Read terms</Text>
+          <Text style={styles.link}>Terms</Text>
         </Pressable>
         <Pressable
           onPress={() => openNotice("privacy")}
@@ -62,7 +69,7 @@ export function DataCollectionConsent({ agreed, onChange, disabled }: Props) {
           accessibilityRole="link"
           style={styles.linkButton}
         >
-          <Text style={styles.link}>Read privacy notice</Text>
+          <Text style={styles.link}>Privacy notice</Text>
         </Pressable>
       </View>
       {problem !== "" && <Text style={styles.problem}>{problem}</Text>}
@@ -75,11 +82,11 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.controlBorder,
     borderRadius: 15,
-    padding: 16,
-    gap: 12,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 4,
     backgroundColor: theme.surface,
   },
-  title: { fontSize: 17, fontWeight: "700", color: theme.text },
   text: { fontSize: 14, lineHeight: 21, color: theme.textSecondary },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   agreement: { flex: 1 },
@@ -93,7 +100,7 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     justifyContent: "center",
   },
   checked: { backgroundColor: BrandColors.purple, borderColor: BrandColors.purple },
-  links: { flexDirection: "row", flexWrap: "wrap", columnGap: 20 },
+  links: { flexDirection: "row", flexWrap: "wrap", columnGap: 12 },
   linkButton: { minHeight: 44, justifyContent: "center" },
   link: { fontSize: 14, color: theme.accent, textDecorationLine: "underline" },
   problem: { fontSize: 14, color: theme.danger },
