@@ -150,5 +150,7 @@ export const Radius = {
 
 // Color Palette for Dark Mode (insert)
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+export const BottomTabHeight = 56;
+export const BottomTabGap = 8;
+export const BottomTabInset = BottomTabHeight + BottomTabGap;
 export const MaxContentWidth = 800;

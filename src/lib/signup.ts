@@ -1,7 +1,5 @@
-// Keep this notice and version aligned with the website's signup agreement.
+// Keep this version aligned with the website's signup agreement.
 export const LEGAL_VERSION = "2026-01";
-export const COLLECTION_NOTICE =
-  "We collect your name, email and date of birth, and ask for a photo of a government or student ID when you verify. We use these to confirm users are real and of legal age. Only the Party Link admin team reviews ID photos. ID photos are deleted right after review. To ask for deletion, contact privacy@example.invalid (project placeholder; contact address to be updated).";
 
 export type SignupDetails = {
   fullName: string;

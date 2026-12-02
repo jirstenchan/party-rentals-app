@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "expoFinalProj",
+    "name": "PartyLink",
     "slug": "expoFinalProj",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/setup/Logo_NoName.png",
     "scheme": "expofinalproj",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -12,10 +12,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/images/setup/Logo_NoName.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.yourteam.partyrentals",
