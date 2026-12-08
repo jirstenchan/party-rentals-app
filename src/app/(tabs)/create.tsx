@@ -1,8 +1,10 @@
+import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
 import { createThemeStyles } from "@/hooks/use-theme";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -30,7 +32,7 @@ export default function CreateEventScreen() {
   const safeAreaInsets = useSafeAreaInsets();
   const setTabBarHidden = useSetTabBarHidden();
   const scrollAnchor = useRef(0);
-  const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
+  const { scrollRef, scrollProps: formScroll } = useFocusedInputScroll();
   const profileRequest = useRef<ReturnType<typeof fetchAccountProfile> | null>(null);
 
   const [scrolled, setScrolled] = useState(false);
@@ -90,7 +92,7 @@ export default function CreateEventScreen() {
   });
 
   function scrollToInvalidField(field: ComponentRef<typeof View>) {
-    const scroll = scrollView.current;
+    const scroll = scrollRef.current;
     const content = scroll?.getInnerViewRef();
     if (!scroll || !content) return;
 
@@ -132,7 +134,7 @@ export default function CreateEventScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       {/* Sticky header: lives outside the ScrollView so it never scrolls away */}
       <SafeAreaView
         edges={["top", "left", "right"]}
@@ -147,13 +149,15 @@ export default function CreateEventScreen() {
 
       {access === "allowed" && (
         <ScrollView
-          ref={scrollView}
+          {...formScroll}
           style={styles.scrollView}
           keyboardShouldPersistTaps="handled"
           contentInset={insets}
           contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
+          onScroll={(event) => {
+            formScroll.onScroll(event);
+            handleScroll(event);
+          }}
         >
           <View style={styles.container}>
             <CreateEventForm
@@ -188,7 +192,7 @@ export default function CreateEventScreen() {
         </View>
       )}
       <HostVerificationModal visible={access === "blocked"} onClose={goHome} />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

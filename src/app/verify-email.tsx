@@ -1,4 +1,5 @@
 import { BrandColors } from "@/constants/theme";
+import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
 import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -6,7 +7,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   ImageBackground,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +26,7 @@ import {
 
 export default function VerifyEmailScreen() {
   const { scheme, theme, styles } = useStyles();
+  const { scrollProps: formScroll } = useFocusedInputScroll();
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string }>();
   const initialEmail =
@@ -136,9 +137,10 @@ export default function VerifyEmailScreen() {
       <SafeAreaView style={styles.fill}>
         <KeyboardAvoidingView
           style={styles.fill}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
         >
           <ScrollView
+            {...formScroll}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
           >

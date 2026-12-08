@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { SaveEventButton } from "@/components/event/save-event-button";
+import { TicketScanner } from "@/components/event/ticket-scanner";
 import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -125,9 +126,11 @@ export default function EventDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
   const now = useEventStartClock(event ? [event] : []);
   const eventEndClock = useEventEndClock(event ? [event] : []);
-  const canEdit = !!event && session?.user.id === event.hostId && isUpcomingEvent(event, now);
+  const isHost = !!event && session?.user.id === event.hostId;
+  const canEdit = isHost && isUpcomingEvent(event, now);
 
   const coverWidth = width - MARGIN * 2;
 
@@ -300,6 +303,17 @@ export default function EventDetailsScreen() {
                 </Pressable>
               )}
 
+              {isHost && event.status !== "cancelled" && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+                  onPress={() => setScanning(true)}
+                >
+                  <Ionicons name="scan-outline" size={20} color={theme.accent} />
+                  <ThemedText themeColor="accent" type="smallBold">Scan Ticket QR</ThemedText>
+                </Pressable>
+              )}
+
               {/* Event Details */}
               <View style={styles.details}>
                 {/* Date */}
@@ -406,6 +420,9 @@ export default function EventDetailsScreen() {
           </>
         )}
       </SafeAreaView>
+      {scanning && isHost && event.status !== "cancelled" && (
+        <TicketScanner eventId={event.id} eventName={event.name} onClose={() => setScanning(false)} />
+      )}
     </ThemedView>
   );
 }

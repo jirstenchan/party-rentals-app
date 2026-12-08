@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AccountButton } from "@/components/settings/account-controls";
+import { TicketQrModal } from "@/components/settings/ticket-qr-modal";
 import {
   ReservationPeriodTabs,
   type ReservationPeriod,
@@ -48,11 +49,11 @@ const ticketPrice = new Intl.NumberFormat("en-PH", {
   currency: "PHP",
 });
 
-function TicketCard({ ticket }: { ticket: MyTicket }) {
+function TicketCard({ ticket, onPress }: { ticket: MyTicket; onPress?: () => void }) {
   const { theme, styles } = useStyles();
   const status = STATUS[ticket.reservationStatus];
 
-  return (
+  const card = (
     <ThemedView type="backgroundElement" style={styles.card}>
       <View style={styles.cardHeader}>
         <View style={styles.iconTile}>
@@ -88,22 +89,40 @@ function TicketCard({ ticket }: { ticket: MyTicket }) {
             {ticket.reservationStatus}
           </ThemedText>
         </View>
-        <ThemedText type="smallBold">
-          {ticket.unitPrice === 0
-            ? "Free"
-            : ticketPrice.format(ticket.unitPrice)}
-        </ThemedText>
+        <View style={styles.cardActions}>
+          <ThemedText type="smallBold">
+            {ticket.unitPrice === 0 ? "Free" : ticketPrice.format(ticket.unitPrice)}
+          </ThemedText>
+          {onPress && (
+            <View style={styles.qrAction}>
+              <Ionicons name="qr-code-outline" size={17} color={theme.accent} />
+              <ThemedText type="smallBold" themeColor="accent">View QR</ThemedText>
+            </View>
+          )}
+        </View>
       </View>
     </ThemedView>
   );
+
+  return onPress ? (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`View QR for ${ticket.eventName}, ${ticket.itemName || "event ticket"}`}
+      style={({ pressed }) => pressed && styles.pressed}
+    >
+      {card}
+    </Pressable>
+  ) : card;
 }
 
 export default function MyTicketsScreen() {
   const { theme, styles } = useStyles();
   const router = useRouter();
   const [view, setView] = useState<ReservationPeriod>("Upcoming");
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("Confirmed");
   const [tickets, setTickets] = useState<MyTicket[] | null>(null);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -136,6 +155,9 @@ export default function MyTicketsScreen() {
   );
 
   const { upcoming, history } = useReservationPeriods(tickets);
+  const selectedTicket = tickets?.find(
+    (ticket) => ticket.reservationItemId === selectedTicketId && ticket.reservationStatus === "Confirmed",
+  );
   const viewTickets = view === "Upcoming" ? upcoming : history;
   const visibleTickets =
     filter === "All"
@@ -179,7 +201,7 @@ export default function MyTicketsScreen() {
           period={view}
           onChange={(period) => {
             setView(period);
-            setFilter("All");
+            setFilter("Confirmed");
           }}
           style={styles.tabs}
         />
@@ -227,7 +249,14 @@ export default function MyTicketsScreen() {
             contentContainerStyle={styles.list}
             data={visibleTickets}
             keyExtractor={(ticket) => ticket.reservationItemId}
-            renderItem={({ item }) => <TicketCard ticket={item} />}
+            renderItem={({ item }) => (
+              <TicketCard
+                ticket={item}
+                onPress={item.reservationStatus === "Confirmed"
+                  ? () => setSelectedTicketId(item.reservationItemId)
+                  : undefined}
+              />
+            )}
             refreshControl={
               <RefreshControl refreshing={loading} onRefresh={loadTickets} />
             }
@@ -270,6 +299,9 @@ export default function MyTicketsScreen() {
           />
         )}
       </SafeAreaView>
+      {selectedTicket && (
+        <TicketQrModal ticket={selectedTicket} onClose={() => setSelectedTicketId(null)} />
+      )}
     </ThemedView>
   );
 }
@@ -349,6 +381,9 @@ const useStyles = createThemeStyles((theme) =>
       paddingHorizontal: Spacing.two,
       borderRadius: Radius.full,
     },
+    cardActions: { flexDirection: "row", alignItems: "center", gap: Spacing.three },
+    qrAction: { flexDirection: "row", alignItems: "center", gap: Spacing.one },
+    pressed: { opacity: 0.8 },
     message: {
       alignItems: "center",
       gap: Spacing.two,

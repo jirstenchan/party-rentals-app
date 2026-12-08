@@ -3,7 +3,7 @@ const { readFileSync } = require("node:fs");
 const { test } = require("node:test");
 const ts = require("typescript");
 
-function loadReservationApi(fetch) {
+function loadReservationApi(fetch, session = null) {
   const code = ts.transpileModule(
     readFileSync(require.resolve("../src/lib/reservation-api.ts"), "utf8"),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
@@ -13,7 +13,7 @@ function loadReservationApi(fetch) {
     api,
     (name) => {
       assert.equal(name, "@/lib/supabase");
-      return { supabase: { auth: { getSession: async () => ({ data: { session: null } }) } } };
+      return { supabase: { auth: { getSession: async () => ({ data: { session } }) } } };
     },
     fetch,
   );
@@ -52,6 +52,37 @@ test("My Tickets keeps ongoing events visible and moves tickets to history at th
   const atEnd = api.groupReservationsByEventTime(tickets, initial.nextEventEnd);
   assert.deepEqual(ids(atEnd.upcoming), ["next", "later"]);
   assert.deepEqual(ids(atEnd.history), ["ongoing", "just-finished", "earlier-finish"]);
+});
+
+test("ticket check-in sends the purchased ticket UUID and handles duplicate and invalid scans", async () => {
+  const eventId = "7dd17a43-0010-4bfb-94f6-524aff9b864d";
+  const itemId = "06aef25c-19a2-468d-b76b-86c93c16c2b7";
+  const { signal } = new AbortController();
+  const ticket = {
+    attendeeName: "Sample Guest",
+    ticketName: "General Admission",
+    eventName: "Sample Event",
+    scannedAt: "2026-12-08T10:00:00Z",
+  };
+  const responses = [
+    new Response(JSON.stringify({ ...ticket, status: "checked_in" })),
+    new Response(JSON.stringify({ ...ticket, status: "already_used" }), { status: 409 }),
+    new Response(JSON.stringify({ status: "invalid_ticket" }), { status: 404 }),
+    new Response("Service unavailable", { status: 503 }),
+  ];
+  const api = loadReservationApi(async (url, options) => {
+    assert.equal(new URL(url).pathname, `/api/events/${eventId}/guests`);
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers.Authorization, "Bearer host-session");
+    assert.deepEqual(JSON.parse(options.body), { itemId });
+    assert.equal(options.signal, signal);
+    return responses.shift();
+  }, { access_token: "host-session" });
+
+  assert.deepEqual(await api.checkInTicket(eventId, itemId, signal), { ...ticket, status: "checked_in" });
+  assert.deepEqual(await api.checkInTicket(eventId, itemId, signal), { ...ticket, status: "already_used" });
+  assert.deepEqual(await api.checkInTicket(eventId, itemId, signal), { status: "invalid_ticket" });
+  await assert.rejects(api.checkInTicket(eventId, itemId, signal), /Could not verify ticket/);
 });
 
 test("table history uses existing event end times when the tables endpoint omits them", async () => {
