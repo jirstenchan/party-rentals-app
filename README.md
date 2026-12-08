@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="components/assets/images/Name.png" alt="Party Link logo" width="210" />
+<img src="./assets/images/Name.png" alt="Party Link logo" width="210" />
 
 # Party Link
 
