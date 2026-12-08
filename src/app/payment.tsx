@@ -1,3 +1,4 @@
+import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
 import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
@@ -8,7 +9,6 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -77,6 +77,7 @@ const tablePrice = new Intl.NumberFormat("en-PH", {
 
 export default function PaymentScreen() {
   const { scheme, theme, styles } = useStyles();
+  const { scrollProps: formScroll } = useFocusedInputScroll();
   const { ticketId, reservationItemId, itemType } = useLocalSearchParams<{
     ticketId: string;
     reservationItemId: string;
@@ -306,7 +307,7 @@ export default function PaymentScreen() {
       <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
         >
           {/* Sticky header (outside the ScrollView) */}
           <View style={styles.headerClip} pointerEvents="box-none">
@@ -325,8 +326,11 @@ export default function PaymentScreen() {
           </View>
 
           <ScrollView
-            onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 0)}
-            scrollEventThrottle={16}
+            {...formScroll}
+            onScroll={(event) => {
+              formScroll.onScroll(event);
+              setScrolled(event.nativeEvent.contentOffset.y > 0);
+            }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.content}

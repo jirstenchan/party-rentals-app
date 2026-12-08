@@ -22,6 +22,16 @@ export type MyTicket = ReservationRowDto & {
   reservationStatus: "Pending" | "Confirmed";
 };
 
+export type TicketScanResult =
+  | { status: "invalid_ticket" }
+  | {
+      status: "checked_in" | "already_used";
+      attendeeName: string;
+      ticketName: string;
+      eventName: string;
+      scannedAt: string | null;
+    };
+
 export type MyTableReservation = {
   reservationItemId: string;
   reservationStatus: ReservationStatus;
@@ -136,6 +146,28 @@ export async function fetchMyTickets(signal?: AbortSignal): Promise<MyTicket[]> 
       (row.reservationStatus === "Pending" ||
         row.reservationStatus === "Confirmed"),
   );
+}
+
+export async function checkInTicket(
+  eventId: string,
+  ticketCode: string,
+  signal: AbortSignal,
+): Promise<TicketScanResult> {
+  const token = await getToken();
+  const res = await fetch(`${API_URL}/api/events/${encodeURIComponent(eventId)}/guests`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({ itemId: ticketCode }),
+    signal,
+  });
+
+  const result: TicketScanResult | null = await res.json().catch(() => null);
+  if (res.ok && result?.status === "checked_in") return result;
+  if (res.status === 409 && result?.status === "already_used") return result;
+  if ((res.status === 400 || res.status === 404) && result?.status === "invalid_ticket") {
+    return result;
+  }
+  throw new Error("Could not verify ticket.");
 }
 
 export function groupReservationsByEventTime<T extends ReservationSchedule>(

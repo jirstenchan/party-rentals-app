@@ -21,6 +21,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandColors } from "@/constants/theme";
+import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
 import { createThemeStyles } from "@/hooks/use-theme";
 
 const useNativeDriver = Platform.OS !== "web";
@@ -55,6 +56,7 @@ type AuthScreenProps = {
 
 export function AuthScreen({ signingUp, children, onSwitch, busy }: AuthScreenProps) {
   const { scheme, styles } = useAuthStyles();
+  const { scrollProps: formScroll } = useFocusedInputScroll();
   const { width, height } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
   const dark = scheme === "dark";
@@ -149,9 +151,10 @@ export function AuthScreen({ signingUp, children, onSwitch, busy }: AuthScreenPr
         <KeyboardAvoidingView
           style={styles.fill}
           pointerEvents={switching ? "none" : "auto"}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
         >
           <ScrollView
+            {...formScroll}
             key={signingUp ? "signup" : "login"}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"

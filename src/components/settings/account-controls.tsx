@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,6 +17,7 @@ import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { BrandColors } from "@/constants/theme";
+import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
 import { createThemeStyles } from "@/hooks/use-theme";
 import type { AccountTier } from "@/lib/account-api";
 
@@ -36,6 +36,7 @@ export function AccountSettingsPage({
 }) {
   const { theme, styles } = useStyles();
   const router = useRouter();
+  const { scrollProps: formScroll } = useFocusedInputScroll();
   return (
     <ThemedView style={styles.fill}>
       <SafeAreaView style={styles.fill}>
@@ -58,9 +59,10 @@ export function AccountSettingsPage({
         </View>
         <KeyboardAvoidingView
           style={styles.fill}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
         >
           <ScrollView
+            {...formScroll}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             refreshControl={

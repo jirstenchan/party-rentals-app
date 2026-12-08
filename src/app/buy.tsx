@@ -69,10 +69,22 @@ export default function BuyScreen() {
     eventId: string;
     ticketId: string;
   }>();
-  return <TicketCheckout key={`${eventId}/${ticketId}`} eventId={eventId} ticketId={ticketId} />;
+  return (
+    <TicketCheckout
+      key={`${eventId}/${ticketId}`}
+      eventId={eventId}
+      ticketId={ticketId}
+    />
+  );
 }
 
-function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: string }) {
+function TicketCheckout({
+  eventId,
+  ticketId,
+}: {
+  eventId: string;
+  ticketId: string;
+}) {
   const { theme, styles } = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -86,13 +98,15 @@ function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: stri
   const reservationInFlight = useRef(false);
   const [reservationError, setReservationError] = useState<Error | null>(null);
   const now = useEventEndClock(event ? [event] : []);
-  const purchaseBlock = reservationError instanceof TicketSalesClosedError
-    ? reservationError.message
-    : event && getTicketPurchaseBlockReason(event, now);
+  const purchaseBlock =
+    reservationError instanceof TicketSalesClosedError
+      ? reservationError.message
+      : event && getTicketPurchaseBlockReason(event, now);
 
   // Reserve the selected ticket and proceed to payment.
   async function proceedToPay() {
-    if (!event || !ticket || purchaseBlock || reservationInFlight.current) return;
+    if (!event || !ticket || purchaseBlock || reservationInFlight.current)
+      return;
 
     reservationInFlight.current = true;
     setReserving(true);
@@ -163,7 +177,12 @@ function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: stri
         <Stack.Screen options={{ headerShown: false }} />
         <SafeAreaView style={styles.safeArea}>
           <View style={styles.header}>
-            <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Go back">
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
               <Ionicons name="chevron-back" size={24} color={theme.accent} />
             </Pressable>
             <ThemedText style={styles.headerTitle}>
@@ -228,7 +247,11 @@ function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: stri
               />
             ) : (
               <View style={[styles.poster, styles.posterPlaceholder]}>
-                <Ionicons name="image-outline" size={28} color={theme.textSecondary} />
+                <Ionicons
+                  name="image-outline"
+                  size={28}
+                  color={theme.textSecondary}
+                />
               </View>
             )}
 
@@ -253,7 +276,11 @@ function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: stri
 
               {/* Time */}
               <View style={styles.infoRow}>
-                <Ionicons name="stopwatch-outline" size={24} color={theme.accent} />
+                <Ionicons
+                  name="stopwatch-outline"
+                  size={24}
+                  color={theme.accent}
+                />
                 <ThemedText style={[styles.infoMain, styles.flex]}>
                   {timeText}
                 </ThemedText>
@@ -300,7 +327,7 @@ function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: stri
               </ThemedText>
             </View>
 
-            <Pressable
+            {/* <Pressable
               onPress={() => void proceedToPay()}
               disabled={reserving}
               style={({ pressed }) => [
@@ -311,7 +338,7 @@ function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: stri
               accessibilityLabel="Buy ticket"
             >
               <ThemedText style={styles.buyButtonText}>Buy</ThemedText>
-            </Pressable>
+            </Pressable> */}
           </View>
 
           {/* Pending banner */}
@@ -320,7 +347,7 @@ function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: stri
               {reservationError.message}
             </ThemedText>
           )}
-          <View style={styles.pendingCard}>
+          {/* <View style={styles.pendingCard}>
             <Ionicons name="stopwatch-outline" size={40} color={theme.warning} />
 
             <View style={styles.flex}>
@@ -331,7 +358,7 @@ function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: stri
                 Your reservation is created and waiting for payment.
               </ThemedText>
             </View>
-          </View>
+          </View> */}
         </ScrollView>
 
         {/* Footer */}
@@ -382,218 +409,220 @@ function TicketCheckout({ eventId, ticketId }: { eventId: string; ticketId: stri
   );
 }
 
-const useStyles = createThemeStyles((theme) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.background,
-  },
-  safeArea: {
-    flex: 1,
-  },
-  flex: {
-    flex: 1,
-  },
+const useStyles = createThemeStyles((theme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    safeArea: {
+      flex: 1,
+    },
+    flex: {
+      flex: 1,
+    },
 
-  // Header
-  header: {
-    ...screenHeaderStyles.row,
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-  },
-  headerTitle: {
-    color: theme.accent,
-    fontSize: FontSize.headerTitle,
-    lineHeight: 30,
-    fontWeight: "800",
-  },
+    // Header
+    header: {
+      ...screenHeaderStyles.row,
+      gap: Spacing.three,
+      paddingHorizontal: Spacing.three,
+    },
+    headerTitle: {
+      color: theme.accent,
+      fontSize: FontSize.headerTitle,
+      lineHeight: 30,
+      fontWeight: "800",
+    },
 
-  // Content
-  content: {
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.three,
-    gap: Spacing.three,
-  },
+    // Content
+    content: {
+      paddingHorizontal: Spacing.three,
+      paddingTop: Spacing.three,
+      paddingBottom: Spacing.three,
+      gap: Spacing.three,
+    },
 
-  // Event card
-  eventCard: {
-    flexDirection: "row",
-    padding: Spacing.three,
-    gap: Spacing.three,
-    borderRadius: Radius.large,
-    borderWidth: 1.5,
-    borderColor: theme.accent,
-    backgroundColor: theme.surface,
-  },
-  poster: {
-    width: 105,
-    height: 160,
-    borderRadius: Radius.medium,
-  },
-  posterPlaceholder: {
-    backgroundColor: theme.backgroundElement,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  eventInfo: {
-    flex: 1,
-    gap: Spacing.two,
-  },
-  eventTitle: {
-    color: theme.text,
-    fontSize: FontSize.titleText,
-    lineHeight: 26,
-    fontWeight: "800",
-  },
-  hostText: {
-    color: theme.text,
-    fontSize: FontSize.host,
-  },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.two,
-  },
-  infoMain: {
-    color: theme.text,
-    fontSize: FontSize.detailLine,
-  },
-  pesoCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: Radius.full,
-    backgroundColor: BrandColors.purple,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    // Event card
+    eventCard: {
+      flexDirection: "row",
+      padding: Spacing.three,
+      gap: Spacing.three,
+      borderRadius: Radius.large,
+      borderWidth: 1.5,
+      borderColor: theme.accent,
+      backgroundColor: theme.surface,
+    },
+    poster: {
+      width: 105,
+      height: 160,
+      borderRadius: Radius.medium,
+    },
+    posterPlaceholder: {
+      backgroundColor: theme.backgroundElement,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    eventInfo: {
+      flex: 1,
+      gap: Spacing.two,
+    },
+    eventTitle: {
+      color: theme.text,
+      fontSize: FontSize.titleText,
+      lineHeight: 26,
+      fontWeight: "800",
+    },
+    hostText: {
+      color: theme.text,
+      fontSize: FontSize.host,
+    },
+    infoRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.two,
+    },
+    infoMain: {
+      color: theme.text,
+      fontSize: FontSize.detailLine,
+    },
+    pesoCircle: {
+      width: 24,
+      height: 24,
+      borderRadius: Radius.full,
+      backgroundColor: BrandColors.purple,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  // Ticket card (same as Venue Map)
-  ticketCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 84,
-    paddingLeft: 13,
-    paddingRight: 19,
-    borderRadius: Radius.medium,
-    borderWidth: 1,
-    borderColor: theme.border,
-    backgroundColor: theme.surface,
-  },
-  ticketIcon: {
-    width: 52,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ticketInfo: {
-    flex: 1,
-    marginLeft: 14,
-    marginRight: 8,
-  },
-  ticketTitle: {
-    color: theme.text,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  ticketPrice: {
-    color: theme.textSecondary,
-    fontSize: 13,
-  },
-  buyButton: {
-    width: 66,
-    height: 28,
-    borderRadius: Radius.medium,
-    backgroundColor: BrandColors.purple,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buyButtonText: {
-    color: BrandColors.white,
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "700",
-  },
+    // Ticket card (same as Venue Map)
+    ticketCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      minHeight: 84,
+      paddingLeft: 13,
+      paddingRight: 19,
+      borderRadius: Radius.medium,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.surface,
+    },
+    ticketIcon: {
+      width: 52,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    ticketInfo: {
+      flex: 1,
+      marginLeft: 14,
+      marginRight: 8,
+    },
+    ticketTitle: {
+      color: theme.text,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    ticketPrice: {
+      color: theme.textSecondary,
+      fontSize: 13,
+    },
+    buyButton: {
+      width: 66,
+      height: 28,
+      borderRadius: Radius.medium,
+      backgroundColor: BrandColors.purple,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    buyButtonText: {
+      color: BrandColors.white,
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "700",
+    },
 
-  // Pending banner
-  pendingCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
-    borderRadius: Radius.large,
-    borderWidth: 1.5,
-    borderColor: theme.warning,
-    backgroundColor: theme.warningSurface,
-  },
-  pendingTitle: {
-    color: theme.warning,
-    fontSize: FontSize.cardTitle,
-    fontWeight: "700",
-  },
-  pendingText: {
-    color: theme.warning,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: Spacing.one,
-  },
+    // Pending banner
+    pendingCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.three,
+      paddingHorizontal: Spacing.three,
+      paddingVertical: Spacing.three,
+      borderRadius: Radius.large,
+      borderWidth: 1.5,
+      borderColor: theme.warning,
+      backgroundColor: theme.warningSurface,
+    },
+    pendingTitle: {
+      color: theme.warning,
+      fontSize: FontSize.cardTitle,
+      fontWeight: "700",
+    },
+    pendingText: {
+      color: theme.warning,
+      fontSize: 13,
+      lineHeight: 18,
+      marginTop: Spacing.one,
+    },
 
-  // Footer
-  footer: {
-    paddingHorizontal: Spacing.three,
-    backgroundColor: theme.surface,
-  },
-  totalRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: Spacing.three,
-    marginBottom: Spacing.three,
-    borderTopWidth: 1.5,
-    borderTopColor: theme.border,
-  },
-  totalLabel: {
-    color: theme.text,
-    fontSize: 18,
-    lineHeight: 16,
-    fontWeight: "700",
-  },
-  totalValue: {
-    color: theme.text,
-    fontSize: FontSize.sectionTitle,
-    lineHeight: 28,
-    fontWeight: "700",
-  },
-  payButton: {
-    height: 55,
-    borderRadius: Radius.large,
-    backgroundColor: BrandColors.purple,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  payButtonText: {
-    color: BrandColors.white,
-    fontSize: FontSize.ctaText,
-    fontWeight: "600",
-  },
-  cancelButton: {
-    alignSelf: "center",
-    marginTop: Spacing.three,
-  },
-  cancelText: {
-    color: theme.textSecondary,
-    fontSize: FontSize.cardTitle,
-    fontWeight: "500",
-    textDecorationLine: "underline",
-  },
+    // Footer
+    footer: {
+      paddingHorizontal: Spacing.three,
+      backgroundColor: theme.surface,
+    },
+    totalRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingTop: Spacing.three,
+      marginBottom: Spacing.three,
+      borderTopWidth: 1.5,
+      borderTopColor: theme.border,
+    },
+    totalLabel: {
+      color: theme.text,
+      fontSize: 18,
+      lineHeight: 16,
+      fontWeight: "700",
+    },
+    totalValue: {
+      color: theme.text,
+      fontSize: FontSize.sectionTitle,
+      lineHeight: 28,
+      fontWeight: "700",
+    },
+    payButton: {
+      height: 55,
+      borderRadius: Radius.large,
+      backgroundColor: BrandColors.purple,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    payButtonText: {
+      color: BrandColors.white,
+      fontSize: FontSize.ctaText,
+      fontWeight: "600",
+    },
+    cancelButton: {
+      alignSelf: "center",
+      marginTop: Spacing.three,
+    },
+    cancelText: {
+      color: theme.textSecondary,
+      fontSize: FontSize.cardTitle,
+      fontWeight: "500",
+      textDecorationLine: "underline",
+    },
 
-  // Other
-  errorText: {
-    textAlign: "center",
-    marginTop: Spacing.five,
-    color: theme.textSecondary,
-    fontSize: FontSize.notFound,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-}));
+    // Other
+    errorText: {
+      textAlign: "center",
+      marginTop: Spacing.five,
+      color: theme.textSecondary,
+      fontSize: FontSize.notFound,
+    },
+    pressed: {
+      opacity: 0.85,
+    },
+  }),
+);

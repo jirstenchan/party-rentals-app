@@ -9,7 +9,15 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://partylink-smoky.vercel.app",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://lrxeeuvjlammwtxiwaid.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_Sbr4RXITuPHBzqDmVcFTJg_hZoYSV8T"
+      }
     },
     "production": {
       "autoIncrement": true

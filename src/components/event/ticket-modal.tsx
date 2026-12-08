@@ -1,11 +1,11 @@
 import { BrandColors } from "@/constants/theme";
+import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
 import { createThemeStyles } from "@/hooks/use-theme";
 import { useEffect, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Switch,
@@ -39,6 +39,7 @@ function toDateOnly(date: Date) {
 
 export function TicketModal({ visible, onClose, onSave }: Props) {
   const { styles } = useStyles();
+  const { scrollProps: formScroll } = useFocusedInputScroll();
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [useSalesWindow, setUseSalesWindow] = useState(false);
@@ -152,10 +153,11 @@ export function TicketModal({ visible, onClose, onSave }: Props) {
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         style={styles.backdrop}
       >
         <Animated.ScrollView
+          {...formScroll}
           contentContainerStyle={styles.form}
           keyboardShouldPersistTaps="handled"
           style={[styles.card, { opacity, transform: [{ scale }] }]}
@@ -239,12 +241,14 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: "center",
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 20,
     backgroundColor: "rgba(0,0,0,0.6)",
   },
   card: {
     flexGrow: 0,
     flexShrink: 1,
+    marginBottom: 20,
     borderRadius: 20,
     backgroundColor: theme.surface,
   },

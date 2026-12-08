@@ -8,6 +8,8 @@ import { PlatformPressable } from "expo-router/react-navigation";
 import {
   Animated,
   Image,
+  Keyboard,
+  Platform,
   StyleSheet,
   Text,
   View,
@@ -181,10 +183,26 @@ export default function AppTabs() {
   );
 
   const [hiddenOnCreate, setHiddenOnCreate] = useState(false);
-  const hidden = activeTab === "create" && hiddenOnCreate;
+  const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
+  const hidden = keyboardVisible || (activeTab === "create" && hiddenOnCreate);
 
   const [translateY] = useState(() => new Animated.Value(0));
   const [opacity] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      () => setKeyboardVisible(true),
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => setKeyboardVisible(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   useEffect(() => {
     const animation = Animated.parallel([
@@ -210,7 +228,6 @@ export default function AppTabs() {
         screenOptions={{
           headerShown: false,
           tabBarShowLabel: false,
-
           tabBarStyle: {
             ...styles.bar,
             bottom: bottom + BottomTabGap,

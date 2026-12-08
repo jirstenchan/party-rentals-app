@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "PartyLink",
+    "name": "Partylink",
     "slug": "expoFinalProj",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -34,7 +34,19 @@
         }
       ],
       "expo-sqlite",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-image",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to scan event ticket QR codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-secure-store",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
