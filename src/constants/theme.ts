@@ -40,7 +40,7 @@ export const Colors = {
     progress: "#3DB94f",
   },
   dark: {
-    background: "#060828",
+    background: "#0F0F0F",
     surface: "#101535",
     backgroundElement: "#1A2044",
     backgroundSelected: "#292F59",

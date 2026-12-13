@@ -11,10 +11,11 @@ type Props = {
   event: Pick<EventDto, "id" | "name" | "status" | "endTime">;
   canSave?: boolean;
   size?: number;
+  color?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-export function SaveEventButton({ event, canSave = true, size = 24, style }: Props) {
+export function SaveEventButton({ event, canSave = true, size = 24, color, style }: Props) {
   const { ids, status, setSaved } = useSavedEvents();
   const theme = useTheme();
   const [pending, setPending] = useState(false);
@@ -48,7 +49,7 @@ export function SaveEventButton({ event, canSave = true, size = 24, style }: Pro
       accessibilityLabel={saved ? `Remove ${event.name} from saved events` : `Save ${event.name}`}
       accessibilityState={{ selected: saved, disabled, busy: pending }}
     >
-      <Ionicons name={saved ? "heart" : "heart-outline"} size={size} color={theme.accent} />
+      <Ionicons name={saved ? "heart" : "heart-outline"} size={size} color={color ?? theme.accent} />
     </Pressable>
   );
 }

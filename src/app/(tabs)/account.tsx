@@ -5,7 +5,7 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { EventList } from "@/components/event/event-list";
-import { screenHeaderStyles } from "@/components/screen-header-styles";
+import { PartyLinkHeader } from "@/components/party-link-header";
 import { AccountTierBadge } from "@/components/settings/account-controls";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -67,29 +67,22 @@ export default function AccountScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <PartyLinkHeader
+        title="PartyLink profile"
+        leftAction={{
+          icon: "add-outline",
+          label: "Create event",
+          onPress: () => router.navigate("/create"),
+        }}
+        rightAction={{
+          icon: "menu-outline",
+          label: "Settings",
+          onPress: () => router.push("/settings"),
+        }}
+      />
+      <SafeAreaView style={styles.safeArea} edges={["left", "right", "bottom"]}>
         {/* Fixed part: stays put */}
         <ThemedView style={styles.profile}>
-          {/* Header */}
-          <View style={styles.header}>
-            <ThemedText accessibilityRole="header" style={styles.headerTitle}>
-              PROFILE
-            </ThemedText>
-            {/* Hook up the settings screen */}
-            <Pressable
-              onPress={() => router.push("/settings")}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-            >
-              <Ionicons
-                name="settings-outline"
-                size={30}
-                color={theme.accent}
-              />
-            </Pressable>
-          </View>
-
           {/* Avatar + name */}
           <View style={styles.userRow}>
             {/* Show the user's photo here once the profile has one */}
@@ -211,20 +204,11 @@ const useStyles = createThemeStyles((theme) =>
     safeArea: {
       flex: 1,
       paddingHorizontal: Spacing.four,
+      paddingTop: Spacing.three,
       paddingBottom: BottomTabInset,
       gap: Spacing.three,
     },
     profile: { gap: Spacing.three },
-
-    // Header
-    header: {
-      ...screenHeaderStyles.row,
-      justifyContent: "space-between",
-    },
-    headerTitle: {
-      color: theme.accent,
-      ...screenHeaderStyles.title,
-    },
 
     // Avatar + name
     userRow: {

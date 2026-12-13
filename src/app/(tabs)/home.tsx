@@ -1,48 +1,41 @@
 import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   FlatList,
-  Image,
   Pressable,
   RefreshControl,
   StyleSheet,
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
-import { EVENT_CARD_GAP, EventCard, EventListSkeleton } from "@/components/event/event-card";
-import { screenHeaderStyles } from "@/components/screen-header-styles";
+import {
+  FEED_EVENT_CARD_GAP,
+  FeedEventCard,
+  FeedEventSkeleton,
+} from "@/components/home/feed-event-card";
+import { PartyLinkHeader } from "@/components/party-link-header";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { BottomTabInset, BrandColors, Radius, Spacing } from "@/constants/theme";
+import {
+  BottomTabInset,
+  BrandColors,
+  Colors,
+  Radius,
+} from "@/constants/theme";
 import { useEventEndClock } from "@/hooks/use-event-start-clock";
 import { EventDto, fetchEvents } from "@/lib/events-api";
-
-// Logo
-const LOGO = require("../../../assets/images/home/partylink-logo.png");
-
-// TODO: hook up the filters and header icons. UI only for now.
-const FILTERS = [
-  { id: "dates", label: "All Dates", active: true },
-  { id: "types", label: "All Types", active: false },
-  { id: "distance", label: "Distance", active: false },
-] as const;
-
-const HEADER_ICONS = [
-  { id: "calendar", icon: "calendar-outline", label: "Calendar" },
-  {
-    id: "notifications",
-    icon: "notifications-outline",
-    label: "Notifications",
-  },
-] as const;
 
 export default function HomeScreen() {
   const { scheme, theme, styles } = useStyles();
   const { bottom } = useSafeAreaInsets();
+  const router = useRouter();
 
   const [query, setQuery] = useState("");
 
@@ -104,77 +97,43 @@ export default function HomeScreen() {
     return allEvents.filter(
       (event) =>
         event.name.toLowerCase().includes(q) ||
-        (event.location ?? "").toLowerCase().includes(q),
+        (event.location ?? "").toLowerCase().includes(q) ||
+        (event.hostName ?? "").toLowerCase().includes(q),
     );
   }, [allEvents, query]);
   const showSkeletons = loading && allEvents.length === 0;
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Image
-            source={LOGO}
-            style={styles.logo}
-            resizeMode="contain"
-            accessibilityLabel="PartyLink"
-          />
-
-          <View style={styles.headerIcons}>
-            {HEADER_ICONS.map((h) => (
-              <Pressable
-                key={h.id}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={h.label}
-              >
-                <Ionicons name={h.icon} size={24} color={theme.accent} />
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
+      <SafeAreaView edges={["top"]}>
+        <PartyLinkHeader
+          title="PartyLink event feed"
+          leftAction={{
+            icon: "add-outline",
+            label: "Create event",
+            onPress: () => router.navigate("/create"),
+          }}
+          rightAction={{
+            icon: "heart-outline",
+            label: "Saved events",
+            onPress: () => router.push("/saved-events"),
+          }}
+        />
+      </SafeAreaView>
+      <SafeAreaView style={styles.safeArea} edges={["left", "right"]}>
         {/* Search */}
         <View style={styles.search}>
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search events"
+            accessibilityLabel="Search events, venues, or hosts"
+            placeholder="Search events, venues, or hosts..."
             placeholderTextColor={theme.textSecondary}
             style={styles.searchInput}
             keyboardAppearance={scheme}
             returnKeyType="search"
           />
-          <Ionicons name="search" size={22} color={theme.textSecondary} />
-        </View>
-
-        {/* Filters */}
-        <View style={styles.filters}>
-          {FILTERS.map((f) => (
-            <Pressable
-              key={f.id}
-              style={({ pressed }) => [
-                styles.filter,
-                f.active && styles.filterActive,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={f.label}
-            >
-              <ThemedText
-                style={[styles.filterText, f.active && styles.filterTextActive]}
-              >
-                {f.label}
-              </ThemedText>
-
-              <Ionicons
-                name="chevron-down"
-                size={18}
-                color={f.active ? BrandColors.white : theme.textSecondary}
-              />
-            </Pressable>
-          ))}
+          <Ionicons name="search-outline" size={24} color={theme.textSecondary} />
         </View>
 
         {/* Events */}
@@ -182,6 +141,8 @@ export default function HomeScreen() {
           data={events}
           keyExtractor={(item) => item.id}
           showsVerticalScrollIndicator={false}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.list,
             { paddingBottom: bottom + BottomTabInset + 12 },
@@ -195,7 +156,7 @@ export default function HomeScreen() {
           }
           ListEmptyComponent={
             showSkeletons ? (
-              <EventListSkeleton />
+              <FeedEventSkeleton />
             ) : (
               <View style={styles.emptyContainer}>
                 {error ? (
@@ -221,7 +182,7 @@ export default function HomeScreen() {
             )
           }
           renderItem={({ item }) => (
-            <EventCard event={item} now={eventEndClock} showSaveButton />
+            <FeedEventCard event={item} now={eventEndClock} />
           )}
         />
       </SafeAreaView>
@@ -232,54 +193,33 @@ export default function HomeScreen() {
 const useStyles = createThemeStyles((theme) =>
   StyleSheet.create({
     container: { flex: 1 },
-    safeArea: { flex: 1, paddingHorizontal: Spacing.four },
-
-    // Header
-    header: {
-      ...screenHeaderStyles.row,
-      justifyContent: "space-between",
+    safeArea: {
+      flex: 1,
+      alignSelf: "center",
+      width: "100%",
+      maxWidth: 600,
+      paddingHorizontal: 28,
     },
-    logo: { width: 180, height: 20, flexShrink: 1 },
-    headerIcons: { flexDirection: "row", alignItems: "center", gap: 12 },
 
     // Search
     search: {
       flexDirection: "row",
       alignItems: "center",
-      height: 42,
+      minHeight: 44,
       paddingHorizontal: 10,
-      borderRadius: Radius.medium,
-      borderWidth: 1,
-      borderColor: theme.controlBorder,
-      gap: 8,
-      backgroundColor: theme.surface,
-      marginBottom: 18,
-    },
-    searchInput: { flex: 1, fontSize: 14, height: "100%", color: theme.text },
-
-    // Filters
-    filters: { flexDirection: "row", gap: 10, marginBottom: 18 },
-    filter: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 4,
-      height: 34,
       borderRadius: Radius.small,
       borderWidth: 1,
-      borderColor: theme.border,
+      borderColor: theme === Colors.dark ? "#A3A3A3" : theme.controlBorder,
+      gap: 8,
+      backgroundColor: theme.background,
+      marginHorizontal: 2,
+      marginBottom: 16,
     },
-    filterActive: {
-      backgroundColor: BrandColors.purple,
-      borderColor: BrandColors.purple,
-    },
-    filterText: { fontSize: 12, lineHeight: 14, fontWeight: "500" },
-    filterTextActive: { color: BrandColors.white },
+    searchInput: { flex: 1, fontSize: 15, minHeight: 42, color: theme.text },
 
     // List
     list: {
-      gap: EVENT_CARD_GAP,
+      gap: FEED_EVENT_CARD_GAP,
     },
     emptyContainer: {
       alignItems: "center",
@@ -299,7 +239,5 @@ const useStyles = createThemeStyles((theme) =>
       fontSize: 12,
       fontWeight: "700",
     },
-
-    pressed: { opacity: 0.85 },
   }),
 );
