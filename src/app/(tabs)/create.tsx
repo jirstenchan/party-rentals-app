@@ -20,7 +20,7 @@ import { CreateEventForm } from "@/components/event/create-event-form";
 import { screenHeaderStyles } from "@/components/screen-header-styles";
 import { AccountButton } from "@/components/settings/account-controls";
 import { WebBadge } from "@/components/web-badge";
-import { MaxContentWidth, Spacing } from "@/constants/theme";
+import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
 import { fetchAccountProfile } from "@/lib/account-api";
 import { useSetTabBarHidden } from "@/lib/tab-bar-visibility";
 
@@ -87,7 +87,7 @@ export default function CreateEventScreen() {
       paddingBottom: insets.bottom,
     },
     web: {
-      paddingBottom: Spacing.four,
+      paddingBottom: insets.bottom + BottomTabInset,
     },
   });
 

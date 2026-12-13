@@ -11,6 +11,8 @@ export type EventDto = {
   location?: string | null;
   capacity?: number | null;
   ticketAvailability?: EventCapacity | null;
+  startingTicketPrice?: number | null;
+  hostName?: string;
   startTime: string;
   endTime: string;
   status: "draft" | "published" | "cancelled";

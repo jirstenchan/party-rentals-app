@@ -11,7 +11,6 @@ import type { EventDto } from "@/lib/events-api";
 import { getTicketPurchaseBlockReason } from "@/lib/ticket-availability";
 
 export const EVENT_CARD_GAP = 18;
-const SKELETON_TITLE_WIDTHS = ["68%", "56%", "74%", "62%"] as const;
 const hostedStatusLabels = { draft: "Draft", cancelled: "Cancelled", published: null };
 
 // Format the API date for the event card.
@@ -129,60 +128,6 @@ export function EventCard({
   );
 }
 
-export function EventListSkeleton() {
-  const { styles } = useStyles();
-
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel="Loading events"
-      aria-busy
-      style={styles.skeletonList}
-    >
-      {SKELETON_TITLE_WIDTHS.map((width) => (
-        <View key={width} style={styles.card}>
-          <View style={styles.cardMain}>
-            <View style={styles.cover} />
-            <View style={styles.cardBody}>
-              <View style={styles.titleRow}>
-                <View
-                  style={[styles.skeletonLine, styles.skeletonTitle, { width }]}
-                />
-                <View style={styles.skeletonFavorite} />
-              </View>
-              <View style={styles.infoRow}>
-                <View style={styles.skeletonIcon} />
-                <View style={[styles.skeletonLine, styles.skeletonShortLine]} />
-              </View>
-              <View style={[styles.infoRow, styles.rowGap]}>
-                <View style={styles.skeletonIcon} />
-                <View
-                  style={[styles.skeletonLine, styles.skeletonMediumLine]}
-                />
-              </View>
-              <View style={[styles.footer, styles.rowGap]}>
-                <View style={[styles.infoRow, styles.skeletonPriceRow]}>
-                  <View style={styles.skeletonIcon} />
-                  <View style={[styles.skeletonLine, styles.skeletonPrice]} />
-                </View>
-                <View style={[styles.viewButton, styles.skeletonButton]} />
-              </View>
-            </View>
-          </View>
-          <View style={styles.skeletonCapacity}>
-            <View style={styles.skeletonCapacityLabels}>
-              <View style={[styles.skeletonLine, styles.skeletonShortLine]} />
-              <View style={[styles.skeletonLine, styles.skeletonMediumLine]} />
-            </View>
-            <View style={[styles.skeletonLine, styles.skeletonTrack]} />
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 const useStyles = createThemeStyles((theme) =>
   StyleSheet.create({
     card: {
@@ -245,46 +190,6 @@ const useStyles = createThemeStyles((theme) =>
       lineHeight: 14,
       fontWeight: "700",
     },
-
-    skeletonList: { gap: EVENT_CARD_GAP },
-    skeletonLine: {
-      height: 8,
-      borderRadius: Radius.full,
-      backgroundColor: theme.backgroundSelected,
-    },
-    skeletonTitle: { height: 12 },
-    skeletonFavorite: {
-      width: 18,
-      height: 18,
-      marginRight: 4,
-      borderRadius: Radius.full,
-      backgroundColor: theme.backgroundElement,
-    },
-    skeletonIcon: {
-      width: 15,
-      height: 10,
-      borderRadius: Radius.small,
-      backgroundColor: theme.backgroundElement,
-    },
-    skeletonShortLine: { width: "34%" },
-    skeletonMediumLine: { width: "44%" },
-    skeletonPriceRow: { flexShrink: 1 },
-    skeletonPrice: { width: 54, flexShrink: 1 },
-    skeletonButton: { backgroundColor: theme.backgroundSelected },
-    skeletonCapacity: {
-      paddingHorizontal: 10,
-      paddingVertical: 7,
-      borderRadius: Radius.medium,
-      gap: 5,
-      backgroundColor: theme.backgroundElement,
-    },
-    skeletonCapacityLabels: {
-      height: 16,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    skeletonTrack: { height: 5 },
 
     pressed: { opacity: 0.85 },
   }),

@@ -1,7 +1,8 @@
 import { StyleSheet, View, type DimensionValue } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 
 import { ThemedText } from "@/components/themed-text";
-import { Radius } from "@/constants/theme";
+import { BrandColors, Radius } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import type { EventCapacity } from "@/lib/events-api";
 
@@ -19,7 +20,14 @@ const statusStyles = {
   full: { label: "Sold out", color: "danger", surface: "dangerSurface" },
 } as const;
 
-export function EventCapacityIndicator({ capacity, reserved }: EventCapacity) {
+const ringRadius = 6;
+const ringLength = 2 * Math.PI * ringRadius;
+
+export function EventCapacityIndicator({
+  capacity,
+  reserved,
+  compact = false,
+}: EventCapacity & { compact?: boolean }) {
   const theme = useTheme();
   const remaining = Math.max(0, capacity - reserved);
   const filled = remaining === 0 ? 1 : reserved / capacity;
@@ -28,6 +36,36 @@ export function EventCapacityIndicator({ capacity, reserved }: EventCapacity) {
   const { label, color, surface } = statusStyles[status];
   const width: DimensionValue = `${filled * 100}%`;
   const availability = `${remaining.toLocaleString()} of ${capacity.toLocaleString()} spots left`;
+
+  if (compact) {
+    const remainingFraction = 1 - filled;
+    const ringColor = remainingFraction <= 0.3 ? "#FFAB40" : "#65DF59";
+
+    return (
+      <View accessible accessibilityLabel={availability} style={styles.badge}>
+        <Svg width={16} height={16} viewBox="0 0 16 16" accessible={false}>
+          <Circle cx={8} cy={8} r={ringRadius} stroke="#A780FF" strokeWidth={3} fill="none" />
+          {remainingFraction > 0 && (
+            <Circle
+              cx={8}
+              cy={8}
+              r={ringRadius}
+              stroke={ringColor}
+              strokeWidth={3}
+              strokeDasharray={[ringLength, ringLength]}
+              strokeDashoffset={ringLength * filled}
+              rotation={-90}
+              origin="8, 8"
+              fill="none"
+            />
+          )}
+        </Svg>
+        <ThemedText style={styles.badgeText}>
+          {remaining.toLocaleString()} of {capacity.toLocaleString()} left
+        </ThemedText>
+      </View>
+    );
+  }
 
   return (
     <View
@@ -58,6 +96,23 @@ export function EventCapacityIndicator({ capacity, reserved }: EventCapacity) {
 }
 
 const styles = StyleSheet.create({
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    borderRadius: Radius.full,
+    backgroundColor: "#6100FF",
+    maxWidth: "100%",
+  },
+  badgeText: {
+    flexShrink: 1,
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: "700",
+    color: BrandColors.white,
+  },
   container: {
     borderRadius: Radius.small,
     paddingHorizontal: 10,
