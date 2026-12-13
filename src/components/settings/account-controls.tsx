@@ -206,7 +206,7 @@ const TIERS = {
   },
 } as const;
 
-export function AccountTierBadge({ tier }: { tier: AccountTier }) {
+export function AccountTierBadge({ tier, compact = false }: { tier: AccountTier; compact?: boolean }) {
   const { theme, styles } = useStyles();
   const info = TIERS[tier];
   if (!info) return null;
@@ -216,10 +216,10 @@ export function AccountTierBadge({ tier }: { tier: AccountTier }) {
   return (
     <View
       accessibilityLabel={`Account tier: ${info.label}`}
-      style={[styles.badge, { backgroundColor }]}
+      style={[styles.badge, compact && styles.compactBadge, { backgroundColor }]}
     >
-      <Ionicons name={info.icon} size={17} color={color} />
-      <ThemedText style={[styles.badgeText, { color }]}>
+      <Ionicons name={info.icon} size={compact ? 13 : 17} color={color} />
+      <ThemedText style={[styles.badgeText, compact && styles.compactBadgeText, { color }]}>
         {info.label}
       </ThemedText>
     </View>
@@ -285,4 +285,6 @@ const useStyles = createThemeStyles((theme) => StyleSheet.create({
     borderRadius: 20,
   },
   badgeText: { fontWeight: "700", fontSize: 13, lineHeight: 20 },
+  compactBadge: { gap: 4, paddingVertical: 2, paddingHorizontal: 7 },
+  compactBadgeText: { fontSize: 11, lineHeight: 16 },
 }));

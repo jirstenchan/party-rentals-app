@@ -116,7 +116,7 @@ const formatPeso = (price: number) =>
 
 export default function EventDetailsScreen() {
   const { theme, styles } = useStyles();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, scan } = useLocalSearchParams<{ id: string; scan?: string }>();
   const router = useRouter();
   const session = useSession();
   const { width } = useWindowDimensions();
@@ -420,8 +420,15 @@ export default function EventDetailsScreen() {
           </>
         )}
       </SafeAreaView>
-      {scanning && isHost && event.status !== "cancelled" && (
-        <TicketScanner eventId={event.id} eventName={event.name} onClose={() => setScanning(false)} />
+      {(scanning || scan === "1") && isHost && event.id === id && event.status !== "cancelled" && (
+        <TicketScanner
+          eventId={event.id}
+          eventName={event.name}
+          onClose={() => {
+            setScanning(false);
+            if (scan === "1") router.setParams({ scan: "0" });
+          }}
+        />
       )}
     </ThemedView>
   );

@@ -43,7 +43,7 @@ export function PartyLinkHeader({
 
   return (
     <SafeAreaView
-      edges={["left", "right"]}
+      edges={["top", "left", "right"]}
       style={scheme === "dark" ? styles.dark : styles.light}
     >
       <View style={styles.row}>

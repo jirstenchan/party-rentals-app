@@ -29,7 +29,7 @@ const tabs = [
   },
   {
     name: "account",
-    label: "Account",
+    label: "Profile",
     href: "/account",
     icon: require("@/assets/images/tabIcons/profile.png"),
   },

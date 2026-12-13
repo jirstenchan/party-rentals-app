@@ -1,72 +1,132 @@
-import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useCallback, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { EventList } from "@/components/event/event-list";
 import { PartyLinkHeader } from "@/components/party-link-header";
-import { AccountTierBadge } from "@/components/settings/account-controls";
+import { HostedEventCard, SavedEventPreview } from "@/components/profile/profile-event-previews";
+import { AccountButton, AccountSettingsPage, AccountTierBadge } from "@/components/settings/account-controls";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { BottomTabInset, Radius, Spacing } from "@/constants/theme";
+import { BottomTabInset, BrandColors, Colors, Radius, Spacing } from "@/constants/theme";
+import { isUpcomingEvent, useEventStartClock } from "@/hooks/use-event-start-clock";
 import { useProfile } from "@/hooks/use-profile";
-import { fetchEvents } from "@/lib/events-api";
+import { useSavedEventList } from "@/hooks/use-saved-event-list";
+import { createThemeStyles } from "@/hooks/use-theme";
+import { fetchEvents, type EventDto } from "@/lib/events-api";
 import { fetchMyReservations } from "@/lib/reservation-api";
-import { useCallback, useState } from "react";
 
-// Quick actions row (UI)
-const QUICK_ACTIONS = [
-  { href: "/my-tickets", label: "My Tickets", icon: "ticket-outline" },
-  { href: "/my-tables", label: "My Tables", icon: "grid-outline" },
-  { href: "/my-events", label: "My Events", icon: "calendar-outline" },
-  { href: "/saved-events", label: "Saved", icon: "heart-outline" },
-] as const;
+const SAVED_PREVIEW_LIMIT = 3;
+const scanDate = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" });
+
+function SectionHeading({
+  title,
+  onViewAll,
+}: {
+  title: string;
+  onViewAll: () => void;
+}) {
+  const { theme, styles } = useStyles();
+  return (
+    <View style={styles.sectionHeading}>
+      <ThemedText accessibilityRole="header" style={styles.sectionTitle}>{title}</ThemedText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`View all ${title.toLowerCase()}`}
+        hitSlop={8}
+        onPress={onViewAll}
+        style={({ pressed }) => [styles.viewAll, pressed && styles.pressed]}
+      >
+        <ThemedText style={styles.viewAllLabel}>View all</ThemedText>
+        <Ionicons name="chevron-forward" size={15} color={theme.accent} />
+      </Pressable>
+    </View>
+  );
+}
 
 export default function AccountScreen() {
   const { theme, styles } = useStyles();
+  const { bottom } = useSafeAreaInsets();
   const profile = useProfile();
   const router = useRouter();
-
-  const [eventCount, setEventCount] = useState<number | null>(null);
+  const saved = useSavedEventList();
+  const [hosted, setHosted] = useState<EventDto[]>([]);
+  const [hostedLoading, setHostedLoading] = useState(true);
+  const [hostedError, setHostedError] = useState(false);
   const [reservationCount, setReservationCount] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [dialog, setDialog] = useState<"reservations" | "scan" | null>(null);
+  const activeRequest = useRef<AbortController | null>(null);
+  const now = useEventStartClock(hosted);
+
+  const loadSummary = useCallback(async () => {
+    activeRequest.current?.abort();
+    const request = new AbortController();
+    activeRequest.current = request;
+
+    const [events, reservations] = await Promise.allSettled([
+      fetchEvents("mine", request.signal),
+      fetchMyReservations(request.signal),
+    ]);
+    if (request.signal.aborted) return;
+    activeRequest.current = null;
+    if (events.status === "fulfilled") setHosted(events.value);
+    setHostedError(events.status === "rejected");
+    setHostedLoading(false);
+    if (reservations.status === "fulfilled") {
+      const active = reservations.value.filter(
+        (row) => row.reservationStatus === "Pending" || row.reservationStatus === "Confirmed",
+      );
+      setReservationCount(new Set(active.map((row) => row.reservationId)).size);
+    }
+    setRefreshing(false);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-
-      Promise.allSettled([fetchEvents("mine"), fetchMyReservations()]).then(
-        ([events, reservations]) => {
-          if (!active) return;
-          setEventCount(
-            events.status === "fulfilled" ? events.value.length : null,
-          );
-          setReservationCount(
-            reservations.status === "fulfilled"
-              ? new Set(
-                  reservations.value
-                    .filter(
-                      (r) =>
-                        r.reservationStatus === "Pending" ||
-                        r.reservationStatus === "Confirmed",
-                    )
-                    .map((r) => r.reservationId),
-                ).size
-              : null,
-          );
-        },
-      );
-
-      return () => {
-        active = false;
-      };
-    }, []),
+      void loadSummary();
+      return () => activeRequest.current?.abort();
+    }, [loadSummary]),
   );
 
   const name = profile?.host_name || profile?.name || "User";
+  const upcoming = hosted.filter((event) => isUpcomingEvent(event, now));
+  const scannable = hosted.filter((event) => event.status === "published");
+  const savedPreview = saved.events.slice(0, SAVED_PREVIEW_LIMIT);
+
+  function openEvent(event: EventDto) {
+    router.push({ pathname: "/event/[id]", params: { id: event.id } });
+  }
+
+  function openScanner(event: EventDto) {
+    setDialog(null);
+    router.push({ pathname: "/event/[id]", params: { id: event.id, scan: "1" } });
+  }
+
+  function startScan() {
+    if (scannable.length === 1) openScanner(scannable[0]);
+    else setDialog("scan");
+  }
+
+  function refresh() {
+    setRefreshing(true);
+    void loadSummary();
+    void saved.refresh?.();
+  }
 
   return (
-    <ThemedView style={styles.container}>
+    <ThemedView style={styles.fill}>
       <PartyLinkHeader
         title="PartyLink profile"
         leftAction={{
@@ -80,257 +140,234 @@ export default function AccountScreen() {
           onPress: () => router.push("/settings"),
         }}
       />
-      <SafeAreaView style={styles.safeArea} edges={["left", "right", "bottom"]}>
-        {/* Fixed part: stays put */}
-        <ThemedView style={styles.profile}>
-          {/* Avatar + name */}
-          <View style={styles.userRow}>
-            {/* Show the user's photo here once the profile has one */}
-            <View style={styles.avatar}>
-              {profile?.avatar_url ? (
-                <Image
-                  source={{ uri: profile.avatar_url }}
-                  style={styles.avatarImage}
-                  accessibilityLabel={name}
-                />
-              ) : (
-                <Text style={styles.avatarLetter}>
-                  {name.charAt(0).toUpperCase()}
-                </Text>
-              )}
-            </View>
 
-            <View style={styles.userInfo}>
-              <ThemedText style={styles.name} numberOfLines={2}>
-                {name}
-              </ThemedText>
-              <ThemedText themeColor="textSecondary" style={styles.handle}>
-                Role: {profile?.role}
-              </ThemedText>
-              {profile && (
-                <Pressable
-                  onPress={() => router.push("/settings/verify-identity")}
-                  accessibilityRole="button"
-                  accessibilityLabel="View account verification"
-                >
-                  <AccountTierBadge tier={profile.tier} />
-                </Pressable>
-              )}
-              {/* TODO: replace the placeholder with the real location */}
-              <View style={styles.locationRow}>
-                <Ionicons
-                  name="location-outline"
-                  size={22}
-                  color={theme.textSecondary}
-                  style={styles.locationIcon}
-                />
-                <ThemedText style={styles.location}>Cebu City</ThemedText>
+      <SafeAreaView style={styles.page} edges={["left", "right"]}>
+        <ScrollView
+          style={styles.fill}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.content, { paddingBottom: bottom + BottomTabInset + Spacing.three }]}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.accent} />}
+        >
+          <View style={styles.profile}>
+            <View style={styles.identity}>
+              <View style={styles.avatar}>
+                <ThemedText style={styles.avatarLetter}>{name.charAt(0).toUpperCase()}</ThemedText>
+                {profile?.avatar_url && (
+                  <Image
+                    source={profile.avatar_url}
+                    recyclingKey={profile.avatar_url}
+                    contentFit="cover"
+                    style={StyleSheet.absoluteFill}
+                  />
+                )}
+              </View>
+
+              <View style={styles.identityDetails}>
+                <ThemedText style={styles.name}>{name}</ThemedText>
+                {profile && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="View account verification"
+                    hitSlop={8}
+                    onPress={() => router.push("/settings/verify-identity")}
+                    style={styles.verification}
+                  >
+                    <AccountTierBadge tier={profile.tier} compact />
+                  </Pressable>
+                )}
+
+                <View style={styles.stats}>
+                  <View style={styles.stat}>
+                    <ThemedText style={styles.count}>{hostedLoading || (hostedError && hosted.length === 0) ? "–" : hosted.length}</ThemedText>
+                    <ThemedText style={styles.statLabel}>Events Created</ThemedText>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Reservations${reservationCount === null ? "" : `, ${reservationCount} active`}`}
+                    onPress={() => setDialog("reservations")}
+                    style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
+                  >
+                    <ThemedText style={styles.count}>{reservationCount ?? "–"}</ThemedText>
+                    <ThemedText style={styles.statLabel}>Reservations</ThemedText>
+                  </Pressable>
+                </View>
               </View>
             </View>
-          </View>
 
-          {/* Stats */}
-          {/* TODO: replace the placeholder numbers with real counts */}
-          <View style={styles.statsRow}>
-            <View style={styles.stat}>
-              <ThemedText style={styles.statNumber}>
-                {eventCount ?? "–"}
-              </ThemedText>
-              <ThemedText themeColor="textSecondary" style={styles.statLabel}>
-                Events Created
-              </ThemedText>
-            </View>
-            <View style={styles.stat}>
-              <ThemedText style={styles.statNumber}>
-                {reservationCount ?? "–"}
-              </ThemedText>
-              <ThemedText themeColor="textSecondary" style={styles.statLabel}>
-                Reservations Made
-              </ThemedText>
-            </View>
-          </View>
-
-          {/* Quick actions */}
-          <View style={styles.actionsRow}>
-            {QUICK_ACTIONS.map((a) => (
+            <View style={styles.actions}>
               <Pressable
-                key={a.href}
-                style={styles.action}
-                onPress={() => router.push(a.href)}
                 accessibilityRole="button"
-                accessibilityLabel={a.label}
+                onPress={() => router.push("/settings/personal-information")}
+                style={({ pressed }) => [styles.action, styles.edit, pressed && styles.pressed]}
               >
-                <View style={styles.actionCircle}>
-                  <Ionicons name={a.icon} size={30} color={theme.accent} />
-                </View>
-                <ThemedText style={styles.actionLabel}>{a.label}</ThemedText>
+                <Ionicons name="pencil-outline" size={19} color={theme.text} />
+                <ThemedText style={styles.editLabel}>Edit profile</ThemedText>
               </Pressable>
-            ))}
+              <Pressable
+                accessibilityRole="button"
+                onPress={startScan}
+                style={({ pressed }) => [styles.action, styles.scan, pressed && styles.pressed]}
+              >
+                <ThemedText style={styles.scanLabel}>Scan QR</ThemedText>
+              </Pressable>
+            </View>
           </View>
 
-          {/* History header */}
-          <View style={styles.sectionHeader}>
-            <ThemedText style={styles.sectionTitle}>My Events</ThemedText>
-            <Pressable
-              onPress={() =>
-                router.push({ pathname: "/my-events", params: { view: "all" } })
-              }
-              accessibilityRole="button"
-              accessibilityLabel="See all my events"
-              style={styles.seeAll}
-              hitSlop={8}
-            >
-              <ThemedText style={styles.seeAllText}>See All</ThemedText>
-              <Ionicons name="chevron-forward" size={20} color={theme.accent} />
-            </Pressable>
+          <View style={styles.section}>
+            <SectionHeading
+              title="Hosted events"
+              onViewAll={() => router.push({ pathname: "/my-events", params: { view: "all" } })}
+            />
+            {hostedLoading ? (
+              <ActivityIndicator accessibilityLabel="Loading hosted events" color={theme.accent} />
+            ) : (
+              <>
+                {hostedError && <ThemedText style={styles.message}>Couldn’t refresh hosted events.</ThemedText>}
+                {upcoming.length > 0 ? (
+                  <FlatList
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.carousel}
+                    data={upcoming}
+                    keyExtractor={(event) => event.id}
+                    renderItem={({ item }) => <HostedEventCard event={item} onPress={() => openEvent(item)} />}
+                  />
+                ) : !hostedError && (
+                  <ThemedText style={styles.message}>No upcoming hosted events.</ThemedText>
+                )}
+              </>
+            )}
           </View>
-        </ThemedView>
 
-        {/* Only this part scrolls */}
-        <EventList
-          scope="mine"
-          showStatus
-          upcomingOnly
-          emptyText="You have no upcoming events."
-        />
+          <View style={styles.section}>
+            <SectionHeading title="Saved events" onViewAll={() => router.push("/saved-events")} />
+            {saved.loading ? (
+              <ActivityIndicator accessibilityLabel="Loading saved events" color={theme.accent} />
+            ) : (
+              <View style={styles.savedList}>
+                {saved.error && <ThemedText style={styles.statLabel}>{saved.error}</ThemedText>}
+                {savedPreview.map((event, index) => (
+                  <View key={event.id} style={index > 0 && styles.savedDivider}>
+                    <SavedEventPreview event={event} onPress={() => openEvent(event)} />
+                  </View>
+                ))}
+                {!savedPreview.length && !saved.error && (
+                  <ThemedText style={styles.statLabel}>No saved events yet.</ThemedText>
+                )}
+              </View>
+            )}
+          </View>
+        </ScrollView>
       </SafeAreaView>
+
+      {dialog && (
+        <Modal animationType="slide" onRequestClose={() => setDialog(null)}>
+          <AccountSettingsPage
+            title={dialog === "scan" ? "Choose an event" : "Reservations"}
+            onBack={() => setDialog(null)}
+          >
+            {dialog === "scan" ? (
+              scannable.length > 0
+                ? scannable.map((event) => (
+                    <AccountButton
+                      key={event.id}
+                      label={`${event.name} · ${scanDate.format(new Date(event.startTime))}`}
+                      onPress={() => openScanner(event)}
+                      secondary
+                    />
+                  ))
+                : <ThemedText>{hostedLoading ? "Loading hosted events…" : hostedError
+                    ? "Couldn't load hosted events. Try refreshing your profile."
+                    : "Publish a hosted event to scan its tickets."}</ThemedText>
+            ) : (
+              <>
+                <AccountButton
+                  label="My Tickets"
+                  onPress={() => {
+                    setDialog(null);
+                    router.push("/my-tickets");
+                  }}
+                />
+                <AccountButton
+                  label="My Tables"
+                  onPress={() => {
+                    setDialog(null);
+                    router.push("/my-tables");
+                  }}
+                  secondary
+                />
+              </>
+            )}
+          </AccountSettingsPage>
+        </Modal>
+      )}
     </ThemedView>
   );
 }
 
-const useStyles = createThemeStyles((theme) =>
-  StyleSheet.create({
-    container: { flex: 1 },
-    safeArea: {
-      flex: 1,
-      paddingHorizontal: Spacing.four,
-      paddingTop: Spacing.three,
-      paddingBottom: BottomTabInset,
-      gap: Spacing.three,
-    },
-    profile: { gap: Spacing.three },
+const useStyles = createThemeStyles((theme) => {
+  const dark = theme === Colors.dark;
+  const muted = dark ? "#A49CAB" : theme.textSecondary;
 
-    // Avatar + name
-    userRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 20,
-    },
+  return StyleSheet.create({
+    fill: { flex: 1 },
+    page: { flex: 1, width: "100%", maxWidth: 600, alignSelf: "center" },
+    content: { paddingTop: Spacing.three, gap: Spacing.four },
+    profile: { gap: 22, paddingHorizontal: 22 },
+    identity: { flexDirection: "row", alignItems: "center", gap: 16 },
     avatar: {
       width: 80,
       height: 80,
       borderRadius: Radius.full,
-      borderWidth: 3,
-      borderColor: theme.accent,
-      backgroundColor: theme.accentSurface,
+      backgroundColor: dark ? "#211A2B" : theme.accentSurface,
       alignItems: "center",
       justifyContent: "center",
-      overflow: "hidden", // clips the image to the circle
+      overflow: "hidden",
     },
-    avatarImage: {
-      width: "100%",
-      height: "100%",
-    },
-    avatarLetter: {
-      fontSize: 16,
-      fontWeight: "600",
-      color: theme.accent,
-    },
-    userInfo: {
-      flex: 1,
-      gap: 4,
-    },
-    name: {
-      fontSize: 22,
-      lineHeight: 34,
-      fontWeight: "800",
-    },
-    handle: {
-      fontSize: 16,
-      color: theme.textSecondary,
-      lineHeight: 18,
-      fontWeight: "500",
-    },
-    locationRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      marginTop: 4,
-    },
-    locationIcon: {
-      marginLeft: -4,
-    },
-    location: {
-      fontSize: 16,
-      lineHeight: 18,
-    },
-
-    // Stats (Events & Reservations)
-    statsRow: {
-      flexDirection: "row",
-      gap: 62,
-      paddingLeft: 12,
-    },
-    stat: {
-      alignItems: "center",
-    },
-    statNumber: {
-      fontSize: 18,
-      lineHeight: 18,
-      fontWeight: "800",
-    },
-    statLabel: {
-      fontSize: 14,
-      color: theme.textSecondary,
-      lineHeight: 18,
-      fontWeight: "500",
-    },
-
-    // Quick actions (My Tickets, My Events, Saved)
-    actionsRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      marginTop: Spacing.two,
-    },
+    avatarLetter: { fontSize: 25, lineHeight: 30, fontWeight: "800", color: theme.accent },
+    identityDetails: { flex: 1, minWidth: 0, gap: 5 },
+    name: { fontSize: 25, lineHeight: 31, fontWeight: "700" },
+    verification: { alignSelf: "flex-start", maxWidth: "100%" },
+    stats: { flexDirection: "row", flexWrap: "wrap", columnGap: 13, rowGap: 5 },
+    stat: { gap: 1 },
+    count: { fontSize: 16, lineHeight: 19, fontWeight: "800" },
+    statLabel: { fontSize: 14, lineHeight: 18, color: muted },
+    actions: { flexDirection: "row", gap: 10 },
     action: {
+      flex: 1,
+      minHeight: 44,
+      padding: 8,
+      flexDirection: "row",
       alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      borderRadius: Radius.small,
+    },
+    edit: { backgroundColor: dark ? "#251C36" : theme.accentSurface },
+    scan: { backgroundColor: BrandColors.purple },
+    editLabel: { fontSize: 14, lineHeight: 19, fontWeight: "700", flexShrink: 1 },
+    scanLabel: { color: BrandColors.white, fontSize: 14, lineHeight: 19, fontWeight: "700" },
+
+    section: { gap: 11 },
+    sectionHeading: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 22,
       gap: 8,
     },
-    actionCircle: {
-      width: 45,
-      height: 45,
-      borderRadius: 10,
-      backgroundColor: theme.accentSurface,
-      alignItems: "center",
-      justifyContent: "center",
+    sectionTitle: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: "700" },
+    viewAll: { flexDirection: "row", alignItems: "center", gap: 4 },
+    viewAllLabel: { color: theme.accent, fontSize: 13, lineHeight: 18, fontWeight: "700" },
+    carousel: { gap: 16, paddingHorizontal: 22 },
+    message: { marginHorizontal: 22, color: muted, fontSize: 14, lineHeight: 20 },
+    savedList: { paddingHorizontal: 22 },
+    savedDivider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: dark ? "#3A323D" : theme.border,
+      marginTop: 12,
+      paddingTop: 12,
     },
-    actionLabel: {
-      fontSize: 14,
-      lineHeight: 18,
-    },
-
-    // History
-    sectionHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginTop: 0,
-    },
-    sectionTitle: {
-      fontSize: 20,
-      lineHeight: 30,
-      fontWeight: "800",
-    },
-    seeAll: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-    },
-    seeAllText: {
-      color: theme.accent,
-      fontSize: 16,
-      lineHeight: 24,
-      fontWeight: "700",
-    },
-  }),
-);
+    pressed: { opacity: 0.72 },
+  });
+});

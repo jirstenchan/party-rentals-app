@@ -168,7 +168,7 @@ const createTab = expandingTabOptions(
 );
 const accountTab = expandingTabOptions(
   "account",
-  "Account",
+  "Profile",
   require("@/assets/images/tabIcons/profile.png"),
 );
 
