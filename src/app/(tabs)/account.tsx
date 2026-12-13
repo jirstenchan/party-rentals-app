@@ -28,6 +28,8 @@ import { fetchEvents, type EventDto } from "@/lib/events-api";
 import { fetchMyReservations } from "@/lib/reservation-api";
 
 const SAVED_PREVIEW_LIMIT = 3;
+const HOSTED_CARD_INSET = 14;
+const HOSTED_CARD_GAP = 12;
 const scanDate = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" });
 
 function SectionHeading({
@@ -64,6 +66,7 @@ export default function AccountScreen() {
   const [hosted, setHosted] = useState<EventDto[]>([]);
   const [hostedLoading, setHostedLoading] = useState(true);
   const [hostedError, setHostedError] = useState(false);
+  const [hostedPageWidth, setHostedPageWidth] = useState(0);
   const [reservationCount, setReservationCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [dialog, setDialog] = useState<"reservations" | "scan" | null>(null);
@@ -224,14 +227,26 @@ export default function AccountScreen() {
               <>
                 {hostedError && <ThemedText style={styles.message}>Couldn’t refresh hosted events.</ThemedText>}
                 {upcoming.length > 0 ? (
-                  <FlatList
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.carousel}
-                    data={upcoming}
-                    keyExtractor={(event) => event.id}
-                    renderItem={({ item }) => <HostedEventCard event={item} onPress={() => openEvent(item)} />}
-                  />
+                  <View
+                    style={styles.carousel}
+                    onLayout={({ nativeEvent }) => setHostedPageWidth(nativeEvent.layout.width)}
+                  >
+                    {hostedPageWidth > 0 && (
+                      <FlatList
+                        horizontal
+                        pagingEnabled
+                        scrollEnabled={upcoming.length > 1}
+                        showsHorizontalScrollIndicator={false}
+                        data={upcoming}
+                        keyExtractor={(event) => event.id}
+                        renderItem={({ item }) => (
+                          <View style={[styles.carouselPage, { width: hostedPageWidth }]}>
+                            <HostedEventCard event={item} onPress={() => openEvent(item)} />
+                          </View>
+                        )}
+                      />
+                    )}
+                  </View>
                 ) : !hostedError && (
                   <ThemedText style={styles.message}>No upcoming hosted events.</ThemedText>
                 )}
@@ -359,7 +374,8 @@ const useStyles = createThemeStyles((theme) => {
     sectionTitle: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: "700" },
     viewAll: { flexDirection: "row", alignItems: "center", gap: 4 },
     viewAllLabel: { color: theme.accent, fontSize: 13, lineHeight: 18, fontWeight: "700" },
-    carousel: { gap: 16, paddingHorizontal: 22 },
+    carousel: { marginHorizontal: HOSTED_CARD_INSET - HOSTED_CARD_GAP / 2 },
+    carouselPage: { paddingHorizontal: HOSTED_CARD_GAP / 2 },
     message: { marginHorizontal: 22, color: muted, fontSize: 14, lineHeight: 20 },
     savedList: { paddingHorizontal: 22 },
     savedDivider: {

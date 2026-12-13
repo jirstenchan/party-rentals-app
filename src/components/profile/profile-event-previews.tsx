@@ -97,7 +97,6 @@ const useStyles = createThemeStyles((theme) => {
   const artwork = dark ? "#242126" : theme.backgroundElement;
   return StyleSheet.create({
     card: {
-      width: 182,
       borderRadius: Radius.large,
       overflow: "hidden",
       borderWidth: 1,
@@ -133,12 +132,12 @@ const useStyles = createThemeStyles((theme) => {
       alignItems: "center",
       gap: 5,
     },
-    cardText: { flex: 1, gap: 4 },
-    title: { fontSize: 18, fontWeight: "700", lineHeight: 23 },
+    cardText: { flex: 1, minWidth: 0, gap: 4 },
+    title: { fontSize: 22, fontWeight: "700", lineHeight: 27 },
     subtitle: { fontSize: 13, lineHeight: 17, color: dark ? "#B9B1C2" : theme.textSecondary },
     arrow: {
-      width: 30,
-      height: 30,
+      width: 34,
+      height: 34,
       borderRadius: Radius.full,
       alignItems: "center",
       justifyContent: "center",
