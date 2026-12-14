@@ -11,6 +11,8 @@ export type PickedImage = {
   base64: string;
   mimeType: string;
   fileName?: string | null;
+  width?: number;
+  height?: number;
 };
 
 export async function uploadEventImage(image: PickedImage) {

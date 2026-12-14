@@ -1,11 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useLayoutEffect, useRef, useState } from "react";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { BrandColors, Colors, Radius } from "@/constants/theme";
 import { createThemeStyles } from "@/hooks/use-theme";
 import type { EventDto } from "@/lib/events-api";
+
+const HOSTED_CARD_INSET = 14;
+const HOSTED_CARD_GAP = 12;
 
 const shortDate = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" });
 const dateMonth = new Intl.DateTimeFormat("en-PH", { month: "short" });
@@ -24,7 +28,92 @@ function EventArtwork({ url }: { url: string | null }) {
   );
 }
 
-export function HostedEventCard({ event, onPress }: EventPreviewProps) {
+export function HostedEventCarousel({
+  events,
+  onOpen,
+}: {
+  events: readonly EventDto[];
+  onOpen: (event: EventDto) => void;
+}) {
+  const { styles } = useStyles();
+  const list = useRef<FlatList<EventDto>>(null);
+  const currentPage = useRef(0);
+  const [pageWidth, setPageWidth] = useState(0);
+  const [activePage, setActivePage] = useState(0);
+  const lastPage = Math.max(0, events.length - 1);
+
+  useLayoutEffect(() => {
+    // Keep the page aligned when the viewport or number of events changes.
+    const page = Math.min(currentPage.current, lastPage);
+    currentPage.current = page;
+    setActivePage(page);
+    list.current?.scrollToOffset({ offset: page * pageWidth, animated: false });
+  }, [lastPage, pageWidth]);
+
+  return (
+    <View
+      style={styles.carousel}
+      onLayout={({ nativeEvent }) => setPageWidth(nativeEvent.layout.width)}
+    >
+      {pageWidth > 0 && (
+        <>
+          <FlatList
+            ref={list}
+            horizontal
+            pagingEnabled
+            scrollEnabled={events.length > 1}
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onScroll={({ nativeEvent }) => {
+              const index = Math.round(nativeEvent.contentOffset.x / pageWidth);
+              const page = Math.max(0, Math.min(lastPage, index));
+              if (page !== currentPage.current) {
+                currentPage.current = page;
+                setActivePage(page);
+              }
+            }}
+            data={events}
+            keyExtractor={(event) => event.id}
+            getItemLayout={(_, index) => ({
+              index,
+              length: pageWidth,
+              offset: index * pageWidth,
+            })}
+            renderItem={({ item }) => (
+              <View style={[styles.carouselPage, { width: pageWidth }]}>
+                <HostedEventCard event={item} onPress={() => onOpen(item)} />
+              </View>
+            )}
+          />
+          {events.length > 1 && (
+            <View style={styles.pagination}>
+              {events.map((event, index) => {
+                const selected = index === activePage;
+                return (
+                  <Pressable
+                    key={event.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Hosted event ${index + 1} of ${events.length}, ${event.name}`}
+                    accessibilityState={{ selected }}
+                    aria-current={selected ? "step" : undefined}
+                    onPress={() =>
+                      list.current?.scrollToOffset({ offset: index * pageWidth, animated: true })
+                    }
+                    style={({ pressed }) => [styles.dotButton, pressed && styles.pressed]}
+                  >
+                    <View style={[styles.dot, selected && styles.activeDot]} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
+function HostedEventCard({ event, onPress }: EventPreviewProps) {
   const { styles, theme } = useStyles();
   const start = new Date(event.startTime);
   const end = new Date(event.endTime);
@@ -96,6 +185,26 @@ const useStyles = createThemeStyles((theme) => {
   const dark = theme === Colors.dark;
   const artwork = dark ? "#242126" : theme.backgroundElement;
   return StyleSheet.create({
+    carousel: { marginHorizontal: HOSTED_CARD_INSET - HOSTED_CARD_GAP / 2 },
+    carouselPage: { paddingHorizontal: HOSTED_CARD_GAP / 2 },
+    pagination: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+    },
+    dotButton: {
+      width: 40,
+      height: 36,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dot: {
+      width: 7,
+      height: 7,
+      borderRadius: Radius.full,
+      backgroundColor: theme.controlBorder,
+    },
+    activeDot: { width: 16, backgroundColor: theme.accent },
     card: {
       borderRadius: Radius.large,
       overflow: "hidden",

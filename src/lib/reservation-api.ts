@@ -13,8 +13,11 @@ export type ReservationRowDto = {
   unitPrice: number;
   eventId: string;
   eventName: string;
+  eventImageUrl?: string | null;
+  eventLocation?: string | null;
   eventStartTime: string;
   eventEndTime: string;
+  expiresAt?: string | null;
 };
 
 export type MyTicket = ReservationRowDto & {
@@ -33,10 +36,13 @@ export type TicketScanResult =
     };
 
 export type MyTableReservation = {
+  reservationId?: string;
   reservationItemId: string;
   reservationStatus: ReservationStatus;
   eventId: string;
   eventName: string;
+  eventImageUrl?: string | null;
+  eventLocation?: string | null;
   eventStartTime: string;
   eventEndTime?: string;
   tableLabel: string;
@@ -63,9 +69,11 @@ async function getToken(): Promise<string | null> {
 
 export async function fetchMyReservations(
   signal?: AbortSignal,
+  reservationId?: string,
 ): Promise<ReservationRowDto[]> {
   const token = await getToken();
-  const res = await fetch(`${API_URL}/api/reservations?scope=mine`, {
+  const filter = reservationId ? `&reservationId=${encodeURIComponent(reservationId)}` : "";
+  const res = await fetch(`${API_URL}/api/reservations?scope=mine${filter}`, {
     headers: authHeaders(token),
     signal,
   });
@@ -74,6 +82,29 @@ export async function fetchMyReservations(
   if (!res.ok) throw new Error("Couldn't load reservations.");
   const body: { data: ReservationRowDto[] } = await res.json();
   return body.data;
+}
+
+export async function fetchMyBooking(
+  reservationItemId: string,
+  reservationId?: string,
+  signal?: AbortSignal,
+) {
+  const reservations = await fetchMyReservations(signal, reservationId);
+  const booking = reservations.find((row) => row.reservationItemId === reservationItemId);
+  if (!booking) throw new Error("Reservation not found.");
+  return booking;
+}
+
+export async function hasSubmittedBookingPayment(booking: ReservationRowDto, signal?: AbortSignal) {
+  const token = await getToken();
+  const id = encodeURIComponent(booking.reservationId);
+  const res = await fetch(`${API_URL}/api/payments?reservationId=${id}`, {
+    headers: authHeaders(token),
+    signal,
+  });
+  if (!res.ok) throw new Error("Couldn't load the payment status.");
+  const { data }: { data: { reservationItemId: string; paymentStatus: string | null }[] } = await res.json();
+  return data.some((row) => row.reservationItemId === booking.reservationItemId && !!row.paymentStatus);
 }
 
 export async function fetchMyTableReservations(
@@ -137,6 +168,20 @@ export async function cancelTableReservation(reservationItemId: string): Promise
   }
 }
 
+export async function cancelTicketHold(reservationItemId: string): Promise<void> {
+  const token = await getToken();
+  const id = encodeURIComponent(reservationItemId);
+  const res = await fetch(`${API_URL}/api/reservations?reservationItemId=${id}`, {
+    method: "DELETE",
+    headers: authHeaders(token),
+  });
+  if (res.status === 401) throw new Error("You need to sign in.");
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error ?? "Couldn't cancel this ticket hold.");
+  }
+}
+
 export async function fetchMyTickets(signal?: AbortSignal): Promise<MyTicket[]> {
   const reservations = await fetchMyReservations(signal);
 
@@ -149,12 +194,15 @@ export async function fetchMyTickets(signal?: AbortSignal): Promise<MyTicket[]> 
 }
 
 export async function checkInTicket(
-  eventId: string,
+  eventId: string | undefined,
   ticketCode: string,
   signal: AbortSignal,
 ): Promise<TicketScanResult> {
   const token = await getToken();
-  const res = await fetch(`${API_URL}/api/events/${encodeURIComponent(eventId)}/guests`, {
+  const path = eventId
+    ? `/api/events/${encodeURIComponent(eventId)}/guests`
+    : "/api/ticket/check-in";
+  const res = await fetch(`${API_URL}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders(token) },
     body: JSON.stringify({ itemId: ticketCode }),

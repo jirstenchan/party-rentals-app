@@ -87,6 +87,14 @@ function RootNavigator({ session }: { session: ReturnType<typeof useSession> }) 
           {/* Logged in */}
           <Stack.Protected guard={!!seen && !!session}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="create" />
+            <Stack.Screen name="entry-pass/[id]" />
+            <Stack.Screen name="booking/[id]" />
+            <Stack.Screen name="venue-map/[id]" />
+            <Stack.Screen name="buy" />
+            <Stack.Screen name="tableBuy" />
+            <Stack.Screen name="payment" />
+            <Stack.Screen name="payment-proof" />
             <Stack.Screen name="event" />
             <Stack.Screen name="my-events" />
             <Stack.Screen name="saved-events" />

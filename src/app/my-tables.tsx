@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
@@ -224,6 +224,7 @@ function GuestList({
 
 export default function MyTablesScreen() {
   const router = useRouter();
+  const { reservationItemId } = useLocalSearchParams<{ reservationItemId?: string }>();
   const [period, setPeriod] = useState<ReservationPeriod>("Upcoming");
   const [bookings, setBookings] = useState<MyTableReservation[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -238,7 +239,7 @@ export default function MyTablesScreen() {
     [bookings],
   );
   const { upcoming, history } = useReservationPeriods(reservations);
-  const isUpcoming = period === "Upcoming";
+  const isUpcoming = reservationItemId ? upcoming.length > 0 : period === "Upcoming";
   const visibleBookings = isUpcoming ? upcoming : history;
   const now = useTableHoldClock(
     visibleBookings.some((booking) => !!booking.expiresAt),
@@ -251,7 +252,7 @@ export default function MyTablesScreen() {
     setLoading(true);
     setError("");
     try {
-      const rows = await fetchMyTableReservations(controller.signal);
+      const rows = await fetchMyTableReservations(controller.signal, reservationItemId);
       if (!controller.signal.aborted) setBookings(rows);
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -264,7 +265,7 @@ export default function MyTablesScreen() {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [reservationItemId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -314,8 +315,8 @@ export default function MyTablesScreen() {
   }
 
   return (
-    <AccountSettingsPage title="MY TABLES">
-      <ReservationPeriodTabs period={period} onChange={setPeriod} />
+    <AccountSettingsPage title={reservationItemId ? "TABLE RESERVATION" : "MY TABLES"}>
+      {!reservationItemId && <ReservationPeriodTabs period={period} onChange={setPeriod} />}
       {bookings === null && loading ? (
         <ActivityIndicator />
       ) : (
@@ -330,7 +331,9 @@ export default function MyTablesScreen() {
           {error && <AccountMessage error>{error}</AccountMessage>}
           {!error && bookings !== null && visibleBookings.length === 0 && (
             <AccountMessage>
-              {isUpcoming
+              {reservationItemId
+                ? "This reservation is no longer available."
+                : isUpcoming
                 ? "No upcoming table reservations."
                 : "No table reservation history yet."}
             </AccountMessage>

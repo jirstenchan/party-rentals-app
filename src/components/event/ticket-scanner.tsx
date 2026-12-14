@@ -25,8 +25,8 @@ export function TicketScanner({
   eventName,
   onClose,
 }: {
-  eventId: string;
-  eventName: string;
+  eventId?: string;
+  eventName?: string;
   onClose: () => void;
 }) {
   const [permission, requestPermission, getPermission] = useCameraPermissions();
@@ -76,7 +76,7 @@ export function TicketScanner({
     <Modal animationType="slide" onRequestClose={onClose}>
       <AccountSettingsPage title="Scan Ticket QR" onBack={onClose}>
         <View style={styles.content}>
-          <ThemedText type="subtitle" style={styles.centered}>{eventName}</ThemedText>
+          {eventName && <ThemedText type="subtitle" style={styles.centered}>{eventName}</ThemedText>}
           {state.kind === "result" ? (
             <>
               <ScanResult result={state.result} />
@@ -168,11 +168,9 @@ function ScanResult({ result }: { result: TicketScanResult }) {
       <ThemedText type="subtitle" style={styles.centered}>{title}</ThemedText>
       <ThemedText type="smallBold" style={styles.centered}>{result.attendeeName}</ThemedText>
       <ThemedText themeColor="textSecondary" style={styles.centered}>{result.ticketName}</ThemedText>
-      {result.status === "already_used" && (
-        <ThemedText themeColor="textSecondary" style={styles.centered}>
-          {`For ${result.eventName}`}
-        </ThemedText>
-      )}
+      <ThemedText themeColor="textSecondary" style={styles.centered}>
+        {result.eventName}
+      </ThemedText>
     </View>
   );
 }

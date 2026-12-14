@@ -4,8 +4,6 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,9 +12,10 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TicketScanner } from "@/components/event/ticket-scanner";
 import { PartyLinkHeader } from "@/components/party-link-header";
-import { HostedEventCard, SavedEventPreview } from "@/components/profile/profile-event-previews";
-import { AccountButton, AccountSettingsPage, AccountTierBadge } from "@/components/settings/account-controls";
+import { HostedEventCarousel, SavedEventPreview } from "@/components/profile/profile-event-previews";
+import { AccountTierBadge } from "@/components/settings/account-controls";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { BottomTabInset, BrandColors, Colors, Radius, Spacing } from "@/constants/theme";
@@ -28,9 +27,6 @@ import { fetchEvents, type EventDto } from "@/lib/events-api";
 import { fetchMyReservations } from "@/lib/reservation-api";
 
 const SAVED_PREVIEW_LIMIT = 3;
-const HOSTED_CARD_INSET = 14;
-const HOSTED_CARD_GAP = 12;
-const scanDate = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" });
 
 function SectionHeading({
   title,
@@ -66,10 +62,9 @@ export default function AccountScreen() {
   const [hosted, setHosted] = useState<EventDto[]>([]);
   const [hostedLoading, setHostedLoading] = useState(true);
   const [hostedError, setHostedError] = useState(false);
-  const [hostedPageWidth, setHostedPageWidth] = useState(0);
   const [reservationCount, setReservationCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [dialog, setDialog] = useState<"reservations" | "scan" | null>(null);
+  const [scanning, setScanning] = useState(false);
   const activeRequest = useRef<AbortController | null>(null);
   const now = useEventStartClock(hosted);
 
@@ -105,21 +100,10 @@ export default function AccountScreen() {
 
   const name = profile?.host_name || profile?.name || "User";
   const upcoming = hosted.filter((event) => isUpcomingEvent(event, now));
-  const scannable = hosted.filter((event) => event.status === "published");
   const savedPreview = saved.events.slice(0, SAVED_PREVIEW_LIMIT);
 
   function openEvent(event: EventDto) {
     router.push({ pathname: "/event/[id]", params: { id: event.id } });
-  }
-
-  function openScanner(event: EventDto) {
-    setDialog(null);
-    router.push({ pathname: "/event/[id]", params: { id: event.id, scan: "1" } });
-  }
-
-  function startScan() {
-    if (scannable.length === 1) openScanner(scannable[0]);
-    else setDialog("scan");
   }
 
   function refresh() {
@@ -187,7 +171,7 @@ export default function AccountScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Reservations${reservationCount === null ? "" : `, ${reservationCount} active`}`}
-                    onPress={() => setDialog("reservations")}
+                    onPress={() => router.navigate("/reservations")}
                     style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
                   >
                     <ThemedText style={styles.count}>{reservationCount ?? "–"}</ThemedText>
@@ -208,7 +192,7 @@ export default function AccountScreen() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={startScan}
+                onPress={() => setScanning(true)}
                 style={({ pressed }) => [styles.action, styles.scan, pressed && styles.pressed]}
               >
                 <ThemedText style={styles.scanLabel}>Scan QR</ThemedText>
@@ -227,26 +211,7 @@ export default function AccountScreen() {
               <>
                 {hostedError && <ThemedText style={styles.message}>Couldn’t refresh hosted events.</ThemedText>}
                 {upcoming.length > 0 ? (
-                  <View
-                    style={styles.carousel}
-                    onLayout={({ nativeEvent }) => setHostedPageWidth(nativeEvent.layout.width)}
-                  >
-                    {hostedPageWidth > 0 && (
-                      <FlatList
-                        horizontal
-                        pagingEnabled
-                        scrollEnabled={upcoming.length > 1}
-                        showsHorizontalScrollIndicator={false}
-                        data={upcoming}
-                        keyExtractor={(event) => event.id}
-                        renderItem={({ item }) => (
-                          <View style={[styles.carouselPage, { width: hostedPageWidth }]}>
-                            <HostedEventCard event={item} onPress={() => openEvent(item)} />
-                          </View>
-                        )}
-                      />
-                    )}
-                  </View>
+                  <HostedEventCarousel events={upcoming} onOpen={openEvent} />
                 ) : !hostedError && (
                   <ThemedText style={styles.message}>No upcoming hosted events.</ThemedText>
                 )}
@@ -275,47 +240,7 @@ export default function AccountScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      {dialog && (
-        <Modal animationType="slide" onRequestClose={() => setDialog(null)}>
-          <AccountSettingsPage
-            title={dialog === "scan" ? "Choose an event" : "Reservations"}
-            onBack={() => setDialog(null)}
-          >
-            {dialog === "scan" ? (
-              scannable.length > 0
-                ? scannable.map((event) => (
-                    <AccountButton
-                      key={event.id}
-                      label={`${event.name} · ${scanDate.format(new Date(event.startTime))}`}
-                      onPress={() => openScanner(event)}
-                      secondary
-                    />
-                  ))
-                : <ThemedText>{hostedLoading ? "Loading hosted events…" : hostedError
-                    ? "Couldn't load hosted events. Try refreshing your profile."
-                    : "Publish a hosted event to scan its tickets."}</ThemedText>
-            ) : (
-              <>
-                <AccountButton
-                  label="My Tickets"
-                  onPress={() => {
-                    setDialog(null);
-                    router.push("/my-tickets");
-                  }}
-                />
-                <AccountButton
-                  label="My Tables"
-                  onPress={() => {
-                    setDialog(null);
-                    router.push("/my-tables");
-                  }}
-                  secondary
-                />
-              </>
-            )}
-          </AccountSettingsPage>
-        </Modal>
-      )}
+      {scanning && <TicketScanner onClose={() => setScanning(false)} />}
     </ThemedView>
   );
 }
@@ -374,8 +299,6 @@ const useStyles = createThemeStyles((theme) => {
     sectionTitle: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: "700" },
     viewAll: { flexDirection: "row", alignItems: "center", gap: 4 },
     viewAllLabel: { color: theme.accent, fontSize: 13, lineHeight: 18, fontWeight: "700" },
-    carousel: { marginHorizontal: HOSTED_CARD_INSET - HOSTED_CARD_GAP / 2 },
-    carouselPage: { paddingHorizontal: HOSTED_CARD_GAP / 2 },
     message: { marginHorizontal: 22, color: muted, fontSize: 14, lineHeight: 20 },
     savedList: { paddingHorizontal: 22 },
     savedDivider: {

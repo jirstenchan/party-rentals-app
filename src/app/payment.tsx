@@ -1,735 +1,380 @@
-import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
-import { createThemeStyles } from "@/hooks/use-theme";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { decode } from "base64-arraybuffer";
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 
-import { screenHeaderStyles } from "@/components/screen-header-styles";
+import { ImageZoomPreview } from "@/components/image-zoom-preview";
+import {
+  BookingButton,
+  BookingRow,
+  BookingScreen,
+  formatBookingPrice,
+  useBookingStyles,
+} from "@/components/reservations/booking-layout";
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
-import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
-import { BrandColors, Radius, Spacing } from "@/constants/theme";
-import { PickedImage, uploadProofImage } from "@/data/image";
-import {
-  formatTableHoldTime,
-  tableHoldSeconds,
-  useTableHoldClock,
-} from "@/hooks/use-table-hold-clock";
-import {
-  fetchEvent,
-  fetchTicket,
-  submitPayment,
-  type EventDto,
-  type HostDto,
-} from "@/lib/events-api";
-import { setProofDraft } from "@/lib/payment-draft";
+import { Radius } from "@/constants/theme";
+import { uploadProofImage, type PickedImage } from "@/data/image";
+import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
+import { formatTableHoldTime, tableHoldSeconds, useTableHoldClock } from "@/hooks/use-table-hold-clock";
+import { fetchEvent, submitPayment, type EventDetailDto } from "@/lib/events-api";
 import {
   cancelTableReservation,
+  cancelTicketHold,
+  fetchMyBooking,
   fetchMyTableReservations,
-  type MyTableReservation,
+  hasSubmittedBookingPayment,
+  type ReservationRowDto,
 } from "@/lib/reservation-api";
 
-// Theme colors
+const RECEIPT_LIMIT = 5 * 1024 * 1024;
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
 
-// Not in the theme yet
-
-// Font sizes (same values as the other screens, from theme.ts)
-const FontSize = {
-  headerTitle: 22,
-  cardTitle: 16,
-  host: 14,
-  caption: 12,
-} as const;
-
-const formatSize = (bytes?: number | null) =>
-  bytes ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : null;
-
-type PaymentDetails = {
-  event: EventDto & {
-    host?: string | (HostDto & { imageUrl?: string });
-    hostName?: string;
-    hostedBy?: string;
-    hostAvatarUrl?: string;
-  };
-  table?: MyTableReservation;
+type Payment = {
+  event: EventDetailDto;
+  booking: ReservationRowDto;
+  expiresAt?: string | null;
 };
 
-const tablePrice = new Intl.NumberFormat("en-PH", {
-  style: "currency",
-  currency: "PHP",
-});
-
 export default function PaymentScreen() {
-  const { scheme, theme, styles } = useStyles();
-  const { scrollProps: formScroll } = useFocusedInputScroll();
-  const { ticketId, reservationItemId, itemType } = useLocalSearchParams<{
-    ticketId: string;
-    reservationItemId: string;
-    itemType: string;
+  const { reservationId, reservationItemId } = useLocalSearchParams<{
+    reservationId?: string;
+    reservationItemId?: string;
   }>();
-  const isTablePayment = itemType === "table";
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
 
-  const [payment, setPayment] = useState<PaymentDetails | null>(null);
+  return (
+    <PaymentCheckout
+      key={reservationItemId}
+      reservationId={reservationId}
+      reservationItemId={reservationItemId}
+    />
+  );
+}
+
+function PaymentCheckout({
+  reservationItemId,
+  reservationId,
+}: {
+  reservationItemId?: string;
+  reservationId?: string;
+}) {
+  const { scheme, theme, styles } = useBookingStyles();
+  const { scrollProps } = useFocusedInputScroll();
+  const router = useRouter();
+  const [payment, setPayment] = useState<Payment | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [proof, setProof] = useState<PickedImage | null>(null);
+  const [reference, setReference] = useState("");
+  const [working, setWorking] = useState<"submit" | "cancel" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [proofImage, setProofImage] = useState<PickedImage | null>(null);
-  const [proofSize, setProofSize] = useState<number | null>(null);
-  const pickingProof = useRef(false);
-  const paymentInProgress = useRef(false);
-  const [referenceNum, setReferenceNum] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
-  const [scrolled, setScrolled] = useState(false);
-  const deadline = payment?.table?.expiresAt;
-  const now = useTableHoldClock(!!deadline);
-  const secondsLeft = tableHoldSeconds(deadline, now);
+  const [holdFinished, setHoldFinished] = useState(false);
+  const picking = useRef(false);
+  const inFlight = useRef(false);
+  const uploadedUrl = useRef<string | null>(null);
+  const deadline = payment?.expiresAt;
+  const secondsLeft = tableHoldSeconds(deadline, useTableHoldClock(!!deadline));
   const expired = secondsLeft === 0;
+  const table = payment?.booking.itemType === "table";
+  const hasTicketHold = !!payment && !table && !expired && !holdFinished;
+
+  const allowLeaving = usePreventRemove(hasTicketHold, ({ repeat }) => {
+    void abandonTicketHold(repeat);
+  });
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
+    const request = new AbortController();
+    async function load() {
       try {
-        let details: PaymentDetails;
-        if (isTablePayment) {
-          if (!reservationItemId) return;
-          const [booking] = await fetchMyTableReservations(
-            undefined,
-            reservationItemId,
-          );
-          if (!booking) throw new Error("Table reservation not found.");
-          if (booking.reservationStatus === "Expired") {
-            throw new Error("This table hold has expired.");
-          }
-          if (
-            booking.reservationStatus !== "Pending" ||
-            booking.paymentSubmitted ||
-            booking.unitPrice <= 0
-          ) {
-            throw new Error("Check My Tables for the current status of this reservation.");
-          }
-          details = { event: await fetchEvent(booking.eventId), table: booking };
-        } else {
-          details = await fetchTicket(ticketId);
+        if (!reservationItemId) throw new Error("Reservation not found.");
+        const booking = await fetchMyBooking(reservationItemId, reservationId, request.signal);
+        const [event, tables, submitted] = await Promise.all([
+          fetchEvent(booking.eventId, request.signal),
+          booking.itemType === "table"
+            ? fetchMyTableReservations(request.signal, reservationItemId)
+            : Promise.resolve([]),
+          booking.reservationStatus === "Pending" && booking.unitPrice > 0
+            ? hasSubmittedBookingPayment(booking, request.signal)
+            : Promise.resolve(false),
+        ]);
+        if (request.signal.aborted) return;
+        if (booking.reservationStatus === "Expired") {
+          throw new Error("This reservation hold has expired.");
         }
-        if (!cancelled) setPayment(details);
+        if (booking.reservationStatus !== "Pending" || booking.unitPrice <= 0 || submitted || tables[0]?.paymentSubmitted) {
+          router.replace({
+            pathname: "/booking/[id]",
+            params: { id: booking.reservationItemId, reservationId: booking.reservationId },
+          });
+          return;
+        }
+        if (booking.itemType === "table" && !tables[0]) throw new Error("Table reservation not found.");
+        setPayment({ event, booking, expiresAt: tables[0]?.expiresAt ?? booking.expiresAt });
       } catch (e) {
-        if (!cancelled)
-          setError(e instanceof Error ? e.message : "Something went wrong.");
+        if (!request.signal.aborted) {
+          setLoadError(e instanceof Error ? e.message : "Couldn't load this payment.");
+        }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!request.signal.aborted) setLoading(false);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isTablePayment, reservationItemId, ticketId]);
+    }
+    void load();
+    return () => request.abort();
+  }, [reservationItemId, reservationId, router]);
 
-  async function pickProofImage() {
-    if (proofImage || pickingProof.current || paymentInProgress.current) return;
-    pickingProof.current = true;
-
+  async function chooseReceipt() {
+    if (picking.current || inFlight.current || expired) return;
+    picking.current = true;
+    setError(null);
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         allowsMultipleSelection: false,
-        allowsEditing: true,
-        quality: 0.7,
+        allowsEditing: false,
+        quality: 1,
         base64: true,
       });
       if (result.canceled) return;
-
       const asset = result.assets[0];
-      if (!asset.base64) {
-        Alert.alert("Image unavailable", "Please choose another image.");
-        return;
-      }
-      setProofImage({
+      if (!asset?.base64) throw new Error("This image could not be read. Choose another receipt.");
+      if ((asset.fileSize ?? 0) > RECEIPT_LIMIT) throw new Error("Choose a receipt up to 5 MB.");
+      const bytes = new Uint8Array(decode(asset.base64));
+      if (bytes.byteLength > RECEIPT_LIMIT) throw new Error("Choose a receipt up to 5 MB.");
+      const mimeType = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte) ? "image/png" :
+        JPEG_SIGNATURE.every((byte, index) => bytes[index] === byte) ? "image/jpeg" : null;
+      if (!mimeType) throw new Error("Choose a PNG or JPG receipt.");
+      uploadedUrl.current = null;
+      setProof({
         uri: asset.uri,
         base64: asset.base64,
-        mimeType: asset.mimeType ?? "image/jpeg",
+        mimeType,
         fileName: asset.fileName,
-      });
-      setProofSize(asset.fileSize ?? null);
-    } catch (err) {
-      Alert.alert(
-        "Couldn't choose image",
-        err instanceof Error ? err.message : "Something went wrong.",
-      );
-    } finally {
-      pickingProof.current = false;
-    }
-  }
-
-  function removeProofImage() {
-    if (paymentInProgress.current) return;
-    setProofImage(null);
-    setProofSize(null);
-  }
-
-  const canSend =
-    !submitting &&
-    !cancelling &&
-    !expired &&
-    !!reservationItemId &&
-    !!proofImage &&
-    !!referenceNum.trim();
-
-  async function onSend() {
-    if (
-      paymentInProgress.current ||
-      !canSend ||
-      !proofImage ||
-      tableHoldSeconds(deadline, Date.now()) === 0
-    )
-      return;
-    paymentInProgress.current = true;
-    try {
-      setSubmitting(true);
-      setSendError(null);
-      const uploaded = await uploadProofImage(proofImage);
-      await submitPayment(
-        reservationItemId,
-        referenceNum.trim(),
-        uploaded.publicUrl,
-      );
-      if (isTablePayment) {
-        router.replace("/my-tables");
-        return;
-      }
-      setProofDraft({
-        uri: proofImage.uri,
-        name: proofImage.fileName ?? "Payment proof",
-      });
-      // replace, not push: this screen is removed from the history
-      router.replace({
-        pathname: "/payment-proof",
-        params: { ticketId },
+        width: asset.width,
+        height: asset.height,
       });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Something went wrong.";
-      if (isTablePayment) setSendError(message);
-      else Alert.alert("Payment failed", message);
+      setError(e instanceof Error ? e.message : "Couldn't choose a receipt.");
     } finally {
-      paymentInProgress.current = false;
-      setSubmitting(false);
+      picking.current = false;
     }
   }
 
-  async function cancelReservation() {
-    if (paymentInProgress.current || !reservationItemId) return;
-    paymentInProgress.current = true;
-    setCancelling(true);
-    setSendError(null);
+  const canSend = !!payment && !!proof && !!reference.trim() && !working && !expired;
+
+  async function sendProof() {
+    if (!canSend || !payment || !proof || inFlight.current || picking.current ||
+      tableHoldSeconds(deadline, Date.now()) === 0) return;
+
+    inFlight.current = true;
+    setWorking("submit");
+    setError(null);
+    try {
+      const { booking } = payment;
+      const alreadySubmitted = uploadedUrl.current && await hasSubmittedBookingPayment(booking);
+      if (!alreadySubmitted) {
+        const url = uploadedUrl.current ?? (await uploadProofImage(proof)).publicUrl;
+        uploadedUrl.current = url;
+        await submitPayment(booking.reservationItemId, reference.trim(), url);
+      }
+      setHoldFinished(true);
+      allowLeaving();
+      router.replace({
+        pathname: "/payment-proof",
+        params: { reservationId: booking.reservationId, reservationItemId: booking.reservationItemId },
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't submit your receipt.");
+    } finally {
+      inFlight.current = false;
+      setWorking(null);
+    }
+  }
+
+  async function abandonTicketHold(leave: () => void) {
+    if (inFlight.current || !reservationItemId) return;
+    inFlight.current = true;
+    setWorking("cancel");
+    setError(null);
+    try {
+      await cancelTicketHold(reservationItemId);
+      setHoldFinished(true);
+      leave();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't cancel your ticket hold.");
+    } finally {
+      inFlight.current = false;
+      setWorking(null);
+    }
+  }
+
+  function leaveTicketCheckout() {
+    void abandonTicketHold(() => {
+      allowLeaving();
+      if (router.canGoBack()) router.back();
+      else router.replace("/reservations");
+    });
+  }
+
+  async function cancelHold() {
+    if (inFlight.current || !reservationItemId) return;
+    inFlight.current = true;
+    setWorking("cancel");
+    setError(null);
     try {
       await cancelTableReservation(reservationItemId);
       router.replace("/my-tables");
-    } catch (err) {
-      setSendError(
-        err instanceof Error ? err.message : "Couldn't cancel this reservation.",
-      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't cancel this reservation.");
     } finally {
-      paymentInProgress.current = false;
-      setCancelling(false);
+      inFlight.current = false;
+      setWorking(null);
     }
   }
 
-  if (loading || !payment || !reservationItemId || (expired && !submitting && !cancelling)) {
-    return (
-      <ThemedView style={styles.container}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <SafeAreaView style={styles.safeArea}>
-          <View style={styles.header}>
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-            >
-              <Ionicons name="chevron-back" size={24} color={theme.accent} />
-            </Pressable>
-            <ThemedText style={styles.headerTitle}>PAYMENT</ThemedText>
-          </View>
-
-          {loading ? (
-            <EventScreenSkeleton screen="payment" />
-          ) : (
-            <ThemedText type="small" style={styles.center}>
-              {expired
-                ? "The time to submit payment proof has ended."
-                : !reservationItemId
-                  ? "Reservation is missing. Please return to your selection and try again."
-                  : (error ?? "Reservation not found.")}
-            </ThemedText>
-          )}
-          {!loading && isTablePayment && (
-            <Pressable
-              onPress={() => router.replace("/my-tables")}
-              style={styles.cancelButton}
-              accessibilityRole="button"
-            >
-              <ThemedText style={styles.cancelText}>View My Tables</ThemedText>
-            </Pressable>
-          )}
-        </SafeAreaView>
-      </ThemedView>
-    );
-  }
-
-  const { event } = payment;
-  const qrUrl = event.paymentQrUrl;
-  const host = typeof event.host === "object" ? event.host : undefined;
-  const hostName = event.hostName ?? host?.name ?? event.hostedBy;
-  const hostAvatar = event.hostAvatarUrl ?? host?.avatarUrl ?? host?.imageUrl;
-
+  const ready = payment && (!expired || working === "submit");
+  const proofRatio = proof?.width && proof.height ? proof.width / proof.height : 1;
+  const host = payment?.event.host?.name || payment?.event.hostName || "Event host";
   return (
-    <ThemedView style={styles.container}>
-      <Stack.Screen options={{ headerShown: false }} />
-
-      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior="padding"
-        >
-          {/* Sticky header (outside the ScrollView) */}
-          <View style={styles.headerClip} pointerEvents="box-none">
-            <View style={[styles.header, scrolled && styles.headerShadow]}>
-              <Pressable
-                onPress={() => router.back()}
-                hitSlop={12}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-              >
-                <Ionicons name="chevron-back" size={24} color={theme.accent} />
-              </Pressable>
-
-              <ThemedText style={styles.headerTitle}>PAYMENT</ThemedText>
+    <BookingScreen
+      step="03 / 03 · PAYMENT"
+      title="Pay the host"
+      description="Send the exact amount using GCash, then attach your transfer receipt."
+      keyboard
+      scrollProps={scrollProps}
+      footer={ready ? (
+        <>
+          {error && <ThemedText accessibilityRole="alert" style={styles.alert}>{error}</ThemedText>}
+          {proof && <ThemedText style={styles.caption}>The host will review your receipt.</ThemedText>}
+          <BookingButton label="Submit payment proof" onPress={() => void sendProof()} busy={working === "submit"} disabled={!canSend} />
+          <BookingButton
+            label={table ? "Cancel reservation" : "Cancel ticket checkout"}
+            onPress={table ? () => void cancelHold() : leaveTicketCheckout}
+            secondary
+            busy={working === "cancel"}
+            disabled={working === "submit"}
+          />
+        </>
+      ) : undefined}
+    >
+      {loading ? <ActivityIndicator accessibilityLabel="Loading payment" color={theme.accent} /> :
+        ready && payment ? (
+          <>
+            <View style={styles.panel}>
+              <ThemedText accessibilityRole="header" style={styles.sectionTitle}>GCash transfer</ThemedText>
+              <BookingRow label="Event host" value={host} />
+              {payment.event.paymentQrUrl ? (
+                <PaymentQrCode key={payment.event.paymentQrUrl} uri={payment.event.paymentQrUrl} />
+              ) : <ThemedText style={styles.caption}>The host has not uploaded a payment QR code.</ThemedText>}
+              <BookingRow label="Amount to send" value={formatBookingPrice(payment.booking.unitPrice)} total />
+              {secondsLeft != null && (
+                <ThemedText style={styles.caption}>
+                  {table ? "Table" : "Ticket"} hold expires in {formatTableHoldTime(secondsLeft)}
+                </ThemedText>
+              )}
             </View>
-          </View>
 
-          <ScrollView
-            {...formScroll}
-            onScroll={(event) => {
-              formScroll.onScroll(event);
-              setScrolled(event.nativeEvent.contentOffset.y > 0);
-            }}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.content}
-          >
-            {/* QR */}
-            <ThemedText style={styles.sectionTitle}>Scan to pay</ThemedText>
-            {payment.table && (
-              <ThemedText type="smallBold">
-                {payment.table.tableLabel} · {tablePrice.format(payment.table.unitPrice)}
-              </ThemedText>
-            )}
-            {secondsLeft !== null && (
-              <ThemedText type="small">
-                Time left to submit proof {formatTableHoldTime(secondsLeft)}
-              </ThemedText>
-            )}
-            <View style={styles.qrBox}>
-              {hostName ? (
-                <View style={styles.hostRow}>
-                  {hostAvatar ? (
-                    <Image source={{ uri: hostAvatar }} style={styles.avatar} />
-                  ) : (
-                    <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                      <Ionicons name="person" size={24} color={theme.textSecondary} />
-                    </View>
-                  )}
-
-                  <View>
-                    <ThemedText style={styles.hostName}>{hostName}</ThemedText>
-                    <ThemedText style={styles.hostRole}>Event Host</ThemedText>
+            <View style={styles.stack}>
+              <ThemedText accessibilityRole="header" style={styles.sectionTitle}>Payment receipt</ThemedText>
+              <ThemedText style={styles.caption}>PNG or JPG · Up to 5 MB</ThemedText>
+              {proof ? (
+                <>
+                  <View style={styles.panel}>
+                    <ThemedText style={styles.itemTitle}>{proof.fileName ?? "Payment receipt"}</ThemedText>
+                    <Image
+                      source={proof.uri}
+                      contentFit="contain"
+                      accessibilityLabel="Attached payment receipt"
+                      style={[local.receipt, { aspectRatio: proofRatio }]}
+                    />
                   </View>
-                </View>
-              ) : null}
-
-              {qrUrl ? (
-                <Image
-                  source={{ uri: qrUrl }}
-                  style={styles.qr}
-                  resizeMode="contain"
-                />
+                  <View style={local.replace}>
+                    <BookingButton label="Replace receipt" onPress={() => void chooseReceipt()} secondary disabled={!!working} />
+                  </View>
+                </>
               ) : (
-                <ThemedText type="small" style={styles.qrEmpty}>
-                  The host hasn&apos;t uploaded a payment QR code yet.
-                </ThemedText>
-              )}
-            </View>
-
-            {/* Proof of payment */}
-            <ThemedText style={styles.sectionTitle}>
-              Proof of payment
-            </ThemedText>
-            {proofImage ? (
-              <View style={styles.fileCard}>
-                <Image source={{ uri: proofImage.uri }} style={styles.thumb} />
-
-                <View style={styles.flex}>
-                  <ThemedText
-                    type="small"
-                    style={styles.fileName}
-                    numberOfLines={1}
-                  >
-                    {proofImage.fileName ?? "Payment proof"}
-                  </ThemedText>
-                  {formatSize(proofSize) ? (
-                    <ThemedText style={styles.fileSize}>
-                      {formatSize(proofSize)}
-                    </ThemedText>
-                  ) : null}
-                </View>
-
                 <Pressable
-                  onPress={removeProofImage}
-                  disabled={submitting || cancelling}
-                  hitSlop={12}
                   accessibilityRole="button"
-                  accessibilityLabel="Remove image"
-                  accessibilityState={{ disabled: submitting || cancelling }}
+                  accessibilityLabel="Attach your GCash receipt"
+                  onPress={() => void chooseReceipt()}
+                  style={({ pressed }) => [styles.panel, local.attach, pressed && styles.pressed]}
                 >
-                  <Ionicons name="close" size={24} color={theme.textSecondary} />
+                  <ThemedText style={styles.itemTitle}>Attach your GCash receipt</ThemedText>
+                  <ThemedText style={styles.link}>Choose a payment screenshot</ThemedText>
                 </Pressable>
-              </View>
-            ) : (
-              <Pressable
-                onPress={pickProofImage}
-                disabled={cancelling}
-                style={({ pressed }) => [
-                  styles.dropzone,
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Upload proof of payment"
-              >
-                <MaterialCommunityIcons
-                  name="file-upload-outline"
-                  size={40}
-                  color={theme.accent}
-                />
-                <ThemedText type="small" style={styles.dropzoneText}>
-                  Tap to upload an image
-                </ThemedText>
-              </Pressable>
-            )}
-
-            {/* Important notice */}
-            <View style={styles.notice}>
-              <View style={styles.noticeHeader}>
-                <Ionicons
-                  name="information-circle-outline"
-                  size={24}
-                  color={theme.accent}
-                />
-                <ThemedText style={styles.noticeTitle}>
-                  Important notice
-                </ThemedText>
-              </View>
-              <ThemedText type="small" style={styles.noticeText}>
-                Complete your payment, then enter its reference number and
-                attach the payment screenshot.
-              </ThemedText>
-            </View>
-
-            <ThemedText style={styles.sectionTitle}>
-              Payment reference number
-            </ThemedText>
-            <TextInput
-              value={referenceNum}
-              onChangeText={setReferenceNum}
-              placeholder="Enter your transaction reference"
-              placeholderTextColor={theme.textSecondary}
-              keyboardAppearance={scheme}
-              maxLength={100}
-              autoCapitalize="none"
-              style={styles.referenceInput}
-            />
-            {sendError && (
-              <ThemedText accessibilityRole="alert" themeColor="danger">
-                {sendError}
-              </ThemedText>
-            )}
-          </ScrollView>
-
-          {/* Footer (pinned at the bottom) */}
-          <View
-            style={[
-              styles.footer,
-              { paddingBottom: insets.bottom + Spacing.three },
-            ]}
-          >
-            <Pressable
-              onPress={onSend}
-              disabled={!canSend}
-              style={({ pressed }) => [
-                styles.sendButton,
-                (pressed || !canSend) && styles.dimmed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Send payment"
-            >
-              {submitting ? (
-                <ActivityIndicator color={BrandColors.white} />
-              ) : (
-                <ThemedText style={styles.sendButtonText}>
-                  Send payment
-                </ThemedText>
               )}
-            </Pressable>
-
-            <Pressable
-              onPress={isTablePayment ? cancelReservation : () => router.back()}
-              disabled={isTablePayment && (submitting || cancelling || expired)}
-              hitSlop={12}
-              style={styles.cancelButton}
-              accessibilityRole="button"
-              accessibilityLabel={isTablePayment ? "Cancel reservation" : "Cancel"}
-            >
-              <ThemedText style={styles.cancelText}>
-                {isTablePayment
-                  ? cancelling
-                    ? "Cancelling…"
-                    : "Cancel reservation"
-                  : "Cancel"}
-              </ThemedText>
-            </Pressable>
-          </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </ThemedView>
+              <ThemedText style={styles.itemTitle}>Payment reference number</ThemedText>
+              <TextInput
+                accessibilityLabel="Payment reference number"
+                value={reference}
+                onChangeText={setReference}
+                editable={!working}
+                placeholder="Enter your transaction reference"
+                placeholderTextColor={theme.textSecondary}
+                keyboardAppearance={scheme}
+                maxLength={100}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.input}
+              />
+            </View>
+          </>
+        ) : (
+          <ThemedText accessibilityRole="alert" style={styles.alert}>
+            {expired ? "The time to submit payment proof has ended." : loadError ?? "Reservation not found."}
+          </ThemedText>
+        )}
+    </BookingScreen>
   );
 }
 
-const useStyles = createThemeStyles((theme) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.background,
-  },
-  safeArea: {
-    flex: 1,
-  },
-  flex: {
-    flex: 1,
-  },
-  center: {
-    textAlign: "center",
-    marginTop: Spacing.five,
-    paddingHorizontal: Spacing.three,
-  },
+function PaymentQrCode({ uri }: { uri: string }) {
+  const { styles } = useBookingStyles();
+  const [ratio, setRatio] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  // Header (sticky)
-  header: {
-    ...screenHeaderStyles.row,
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    backgroundColor: theme.surface,
-  },
-  // Clips the shadow so it only shows below the header (not on the sides/top).
-  // The negative margin keeps the layout unchanged.
-  headerClip: {
-    overflow: "hidden",
-    paddingBottom: 8,
-    marginBottom: -8,
-    zIndex: 1,
-  },
-  headerShadow: {
-    // iOS
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    // Android
-    elevation: 4,
-  },
-  headerTitle: {
-    color: theme.accent,
-    fontSize: FontSize.headerTitle,
-    lineHeight: 30,
-    fontWeight: "800",
-  },
+  if (failed) return <ThemedText style={styles.caption}>The payment QR code could not be loaded.</ThemedText>;
 
-  // Content
-  content: {
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.four,
-    gap: Spacing.three,
-  },
-  sectionTitle: {
-    fontWeight: "700",
-  },
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Enlarge payment QR code"
+        disabled={ratio === null}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [local.qrButton, pressed && styles.pressed]}
+      >
+        <Image
+          source={uri}
+          style={local.qr}
+          contentFit="contain"
+          onLoad={({ source: { width, height } }) => {
+            if (width > 0 && height > 0) setRatio(width / height);
+          }}
+          onError={() => setFailed(true)}
+        />
+        <ThemedText style={styles.link}>Tap to enlarge</ThemedText>
+      </Pressable>
+      {open && ratio !== null && (
+        <ImageZoomPreview
+          uri={uri}
+          aspectRatio={ratio}
+          dialogLabel="Payment QR preview"
+          imageLabel="Host's payment QR code"
+          closeLabel="Close payment QR preview"
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
 
-  // QR box
-  qrBox: {
-    alignItems: "center",
-    gap: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: Radius.large,
-    borderWidth: 1.5,
-    borderColor: theme.accent,
-    backgroundColor: theme.surface,
-  },
-  hostRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.three,
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: Radius.full,
-  },
-  avatarPlaceholder: {
-    backgroundColor: theme.backgroundElement,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  hostName: {
-    color: theme.text,
-    fontSize: FontSize.cardTitle,
-    fontWeight: "700",
-  },
-  hostRole: {
-    color: theme.text,
-    fontSize: FontSize.host,
-  },
-  qr: {
-    backgroundColor: BrandColors.white,
-    width: "100%",
-    aspectRatio: 1,
-  },
-  qrEmpty: {
-    textAlign: "center",
-    paddingVertical: Spacing.five,
-  },
-
-  // Upload dropzone
-  dropzone: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.two,
-    minHeight: 160,
-    padding: Spacing.three,
-    borderRadius: Radius.large,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: theme.border,
-    backgroundColor: theme.backgroundElement,
-  },
-  dropzoneText: {
-    color: theme.textSecondary,
-    fontWeight: "700",
-  },
-
-  // Uploaded file row
-  fileCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: Radius.large,
-    borderWidth: 1,
-    borderColor: theme.border,
-    backgroundColor: theme.surface,
-  },
-  thumb: {
-    width: 56,
-    height: 56,
-    borderRadius: Radius.small,
-  },
-  fileName: {
-    color: theme.text,
-    fontWeight: "700",
-  },
-  fileSize: {
-    color: theme.textSecondary,
-    fontSize: FontSize.caption,
-  },
-
-  // Important notice
-  notice: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Radius.large,
-    backgroundColor: theme.accentSurface,
-  },
-  noticeHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.two,
-  },
-  noticeTitle: {
-    color: theme.accent,
-    fontWeight: "600",
-  },
-  noticeText: {
-    color: theme.accent,
-  },
-
-  // Reference input
-  referenceInput: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
-    borderRadius: Radius.medium,
-    borderWidth: 1,
-    borderColor: theme.controlBorder,
-    backgroundColor: theme.surface,
-    color: theme.text,
-  },
-
-  // Footer
-  footer: {
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.three,
-    backgroundColor: theme.surface,
-  },
-  sendButton: {
-    height: 55,
-    borderRadius: Radius.large,
-    backgroundColor: BrandColors.purple,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sendButtonText: {
-    color: BrandColors.white,
-    fontWeight: "600",
-  },
-  cancelButton: {
-    alignSelf: "center",
-    marginTop: Spacing.three,
-  },
-  cancelText: {
-    color: theme.textSecondary,
-    fontWeight: "700",
-    textDecorationLine: "underline",
-  },
-
-  // Other
-  pressed: {
-    opacity: 0.85,
-  },
-  dimmed: {
-    opacity: 0.7,
-  },
-}));
+const local = StyleSheet.create({
+  qrButton: { alignSelf: "center", alignItems: "center", gap: 5 },
+  qr: { width: 166, height: 166, alignSelf: "center", backgroundColor: "#fff", borderRadius: Radius.small },
+  receipt: { width: "100%", maxHeight: 260, minHeight: 65, borderRadius: Radius.small },
+  attach: { minHeight: 95, gap: 6, justifyContent: "center" },
+  replace: { alignSelf: "flex-start" },
+});

@@ -85,6 +85,28 @@ test("ticket check-in sends the purchased ticket UUID and handles duplicate and 
   await assert.rejects(api.checkInTicket(eventId, itemId, signal), /Could not verify ticket/);
 });
 
+test("profile check-in sends only the ticket code and displays the event returned by the API", async () => {
+  const itemId = "06aef25c-19a2-468d-b76b-86c93c16c2b7";
+  const { signal } = new AbortController();
+  const result = {
+    status: "checked_in",
+    attendeeName: "Sample Guest",
+    ticketName: "General Admission",
+    eventName: "Resolved Event",
+    scannedAt: "2026-12-08T10:00:00Z",
+  };
+  const api = loadReservationApi(async (url, options) => {
+    assert.equal(new URL(url).pathname, "/api/ticket/check-in");
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers.Authorization, "Bearer host-session");
+    assert.deepEqual(JSON.parse(options.body), { itemId });
+    assert.equal(options.signal, signal);
+    return Response.json(result);
+  }, { access_token: "host-session" });
+
+  assert.deepEqual(await api.checkInTicket(undefined, itemId, signal), result);
+});
+
 test("table history uses existing event end times when the tables endpoint omits them", async () => {
   const eventEndTime = "2026-11-26T12:00:00Z";
   const confirmed = {

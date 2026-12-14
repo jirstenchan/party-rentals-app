@@ -56,7 +56,7 @@ export default function HomeScreen() {
     setError(null);
 
     try {
-      const data = await fetchEvents(undefined, request.signal);
+      const data = await fetchEvents("feed", request.signal);
       if (!request.signal.aborted) setAllEvents(data);
     } catch (err) {
       if (!request.signal.aborted) {
