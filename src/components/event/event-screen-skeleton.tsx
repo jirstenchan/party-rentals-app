@@ -17,9 +17,9 @@ const labels = {
   payment: "Loading payment details",
 } as const;
 
-type Props = { screen: keyof typeof labels; bottomInset?: number };
+type Props = { screen: keyof typeof labels; bottomInset?: number; coverHeight?: number };
 
-export function EventScreenSkeleton({ screen, bottomInset = 0 }: Props) {
+export function EventScreenSkeleton({ screen, bottomInset = 0, coverHeight = 236 }: Props) {
   const { styles } = useStyles();
   const bone = (style: StyleProp<ViewStyle>) => <View style={[styles.bone, style]} />;
   const details = screen === "details";
@@ -44,6 +44,7 @@ export function EventScreenSkeleton({ screen, bottomInset = 0 }: Props) {
       aria-busy
       style={styles.fill}
     >
+      {details && bone([styles.cover, { height: coverHeight }])}
       <ScrollView
         style={styles.fill}
         showsVerticalScrollIndicator={false}
@@ -51,9 +52,8 @@ export function EventScreenSkeleton({ screen, bottomInset = 0 }: Props) {
       >
         {details ? (
           <>
-            {bone(styles.cover)}
             <View style={styles.row}>
-              {bone(styles.avatar)}
+              {bone(styles.detailAvatar)}
               <View style={styles.optionText}>
                 {bone(styles.heading)}
                 {bone(styles.mediumLine)}
@@ -144,7 +144,15 @@ export function EventScreenSkeleton({ screen, bottomInset = 0 }: Props) {
               {bone(styles.shortLine)}
             </View>
           )}
-          {bone(styles.button)}
+          {details ? (
+            <View style={[styles.totalRow, styles.detailFooter]}>
+              <View style={styles.optionText}>
+                {bone(styles.longLine)}
+                {bone(styles.mediumLine)}
+              </View>
+              {bone(styles.attendButton)}
+            </View>
+          ) : bone(styles.button)}
         </View>
       )}
     </View>
@@ -157,10 +165,11 @@ const useStyles = createThemeStyles((theme) =>
     content: { padding: Spacing.three, gap: Spacing.three },
     wideMargins: { paddingHorizontal: 25 },
     bone: { backgroundColor: theme.backgroundSelected, borderRadius: Radius.small },
-    cover: { height: 180, borderRadius: Radius.large },
+    cover: { borderRadius: 0 },
     map: { aspectRatio: 3 / 2, borderRadius: Radius.large, marginHorizontal: 3 },
     row: { flexDirection: "row", alignItems: "center", gap: Spacing.three },
     avatar: { width: 55, height: 55, borderRadius: Radius.full },
+    detailAvatar: { width: 41, height: 41, borderRadius: Radius.full },
     heading: { height: 16, width: "46%" },
     longLine: { height: 10, width: "78%" },
     mediumLine: { height: 10, width: "57%" },
@@ -206,6 +215,8 @@ const useStyles = createThemeStyles((theme) =>
       gap: Spacing.two,
     },
     totalRow: { flexDirection: "row", justifyContent: "space-between" },
+    detailFooter: { minHeight: 60, gap: Spacing.two, alignItems: "center" },
+    attendButton: { width: 120, height: 44, borderRadius: Radius.large },
     button: { height: 55, borderRadius: Radius.large },
   }),
 );

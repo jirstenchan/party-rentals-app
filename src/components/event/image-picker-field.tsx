@@ -1,7 +1,7 @@
 import { createThemeStyles } from "@/hooks/use-theme";
 import * as ImagePicker from "expo-image-picker";
 import type { ReactNode } from "react";
-import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { PickedImage } from "@/data/image";
 
@@ -16,6 +16,7 @@ type Props = {
   aspect?: [number, number];
   /** Show the inline preview inside the field. Defaults to true. */
   showPreview?: boolean;
+  allowsEditing?: boolean;
   children?: ReactNode;
 };
 
@@ -26,13 +27,14 @@ export function ImagePickerField({
   changeText = "Edit",
   aspect = [16, 9],
   showPreview = true,
+  allowsEditing = true,
   children,
 }: Props) {
   const { styles } = useStyles();
   async function pick() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
+      allowsEditing,
       aspect,
       quality: 0.7,
       base64: true,
@@ -45,15 +47,17 @@ export function ImagePickerField({
       uri: asset.uri,
       base64: asset.base64,
       mimeType: asset.mimeType ?? "image/jpeg",
+      width: asset.width,
+      height: asset.height,
     });
   }
 
   function handlePress() {
-    if (!value) {
+    if (!value || Platform.OS === "web") {
       pick();
       return;
     }
-    Alert.alert("Venue map", undefined, [
+    Alert.alert("Edit image", undefined, [
       { text: "Change image", onPress: pick },
       {
         text: "Remove image",

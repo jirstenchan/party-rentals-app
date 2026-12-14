@@ -180,6 +180,7 @@ type DateTimePartProps = {
   value: string;
   onChange: (value: string) => void;
   initialDate?: string;
+  fieldColors?: { backgroundColor: string; borderColor: string };
 };
 
 export function DateTimePartField({
@@ -188,6 +189,7 @@ export function DateTimePartField({
   value,
   onChange,
   initialDate,
+  fieldColors,
 }: DateTimePartProps) {
   const { scheme, theme, styles } = useStyles();
   const [draft, setDraft] = useState<Date | null>(null);
@@ -225,10 +227,10 @@ export function DateTimePartField({
         padding: 12,
         fontSize: 15,
         borderRadius: 14,
-        border: `1.5px solid ${theme.controlBorder}`,
+        border: `1px solid ${fieldColors?.borderColor ?? theme.controlBorder}`,
         colorScheme: scheme,
         color: theme.text,
-        backgroundColor: theme.surface,
+        backgroundColor: fieldColors?.backgroundColor ?? theme.surface,
       },
     });
   }
@@ -255,7 +257,7 @@ export function DateTimePartField({
         accessibilityLabel={label}
         accessibilityValue={{ text: displayValue }}
         onPress={open}
-        style={[styles.button, styles.partButton]}
+        style={[styles.button, styles.partButton, fieldColors]}
       >
         <Text style={[styles.value, !value && styles.placeholder]}>
           {displayValue}

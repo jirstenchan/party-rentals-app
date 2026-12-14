@@ -56,7 +56,7 @@ export default function HomeScreen() {
     setError(null);
 
     try {
-      const data = await fetchEvents(undefined, request.signal);
+      const data = await fetchEvents("feed", request.signal);
       if (!request.signal.aborted) setAllEvents(data);
     } catch (err) {
       if (!request.signal.aborted) {
@@ -105,21 +105,19 @@ export default function HomeScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView edges={["top"]}>
-        <PartyLinkHeader
-          title="PartyLink event feed"
-          leftAction={{
-            icon: "add-outline",
-            label: "Create event",
-            onPress: () => router.navigate("/create"),
-          }}
-          rightAction={{
-            icon: "heart-outline",
-            label: "Saved events",
-            onPress: () => router.push("/saved-events"),
-          }}
-        />
-      </SafeAreaView>
+      <PartyLinkHeader
+        title="PartyLink event feed"
+        leftAction={{
+          icon: "add-outline",
+          label: "Create event",
+          onPress: () => router.navigate("/create"),
+        }}
+        rightAction={{
+          icon: "heart-outline",
+          label: "Saved events",
+          onPress: () => router.push("/saved-events"),
+        }}
+      />
       <SafeAreaView style={styles.safeArea} edges={["left", "right"]}>
         {/* Search */}
         <View style={styles.search}>

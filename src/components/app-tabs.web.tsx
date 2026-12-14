@@ -1,6 +1,6 @@
-import { useSegments } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { Tabs, TabList, TabTrigger, TabSlot, type TabTriggerSlotProps } from "expo-router/ui";
-import { useState, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import {
   Image,
   Pressable,
@@ -12,7 +12,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BottomTabGap, BottomTabHeight, BrandColors } from "@/constants/theme";
-import { TabBarVisibilityContext } from "@/lib/tab-bar-visibility";
 
 const tabs = [
   {
@@ -22,53 +21,47 @@ const tabs = [
     icon: require("@/assets/images/tabIcons/home-hollow.png"),
   },
   {
-    name: "create",
-    label: "Create",
-    href: "/create",
-    icon: require("@/assets/images/tabIcons/create.png"),
+    name: "reservations",
+    label: "Reservations",
+    href: "/reservations",
+    icon: "ticket-outline",
   },
   {
     name: "account",
-    label: "Account",
+    label: "Profile",
     href: "/account",
     icon: require("@/assets/images/tabIcons/profile.png"),
   },
 ] as const;
 
 export default function AppTabs() {
-  const segments: readonly string[] = useSegments();
   const { width } = useWindowDimensions();
   const { bottom, left, right } = useSafeAreaInsets();
-  const [hiddenOnCreate, setHiddenOnCreate] = useState(false);
   const horizontalMargin = Math.max(12 + Math.max(left, right), (width - 300) / 2);
-  const hideBar = segments[1] === "create" && hiddenOnCreate;
 
   return (
-    <TabBarVisibilityContext.Provider value={setHiddenOnCreate}>
-      <Tabs style={styles.root}>
-        <TabSlot style={styles.tabSlot} />
-        <TabList
-          style={[
-            styles.bar,
-            { bottom: bottom + BottomTabGap, start: horizontalMargin, end: horizontalMargin },
-            hideBar && styles.hidden,
-          ]}
-        >
-          {tabs.map(({ name, label, href, icon }) => (
-            <TabTrigger key={name} name={name} href={href} asChild>
-              <TabButton label={label} icon={icon} />
-            </TabTrigger>
-          ))}
-        </TabList>
-      </Tabs>
-    </TabBarVisibilityContext.Provider>
+    <Tabs style={styles.root}>
+      <TabSlot style={styles.tabSlot} />
+      <TabList
+        style={[
+          styles.bar,
+          { bottom: bottom + BottomTabGap, start: horizontalMargin, end: horizontalMargin },
+        ]}
+      >
+        {tabs.map(({ name, label, href, icon }) => (
+          <TabTrigger key={name} name={name} href={href} asChild>
+            <TabButton label={label} icon={icon} />
+          </TabTrigger>
+        ))}
+      </TabList>
+    </Tabs>
   );
 }
 
 type TabButtonProps = Omit<TabTriggerSlotProps, "ref"> &
   Pick<ComponentProps<typeof Pressable>, "ref"> & {
     label: string;
-    icon: ImageSourcePropType;
+    icon: ImageSourcePropType | "ticket-outline";
   };
 
 function TabButton({ label, icon, isFocused, ...props }: TabButtonProps) {
@@ -78,11 +71,11 @@ function TabButton({ label, icon, isFocused, ...props }: TabButtonProps) {
       accessibilityLabel={label}
       style={({ pressed }) => [styles.button, isFocused && styles.active, pressed && styles.pressed]}
     >
-      <Image
-        source={icon}
-        style={[styles.icon, isFocused && styles.activeIcon]}
-        resizeMode="contain"
-      />
+      {icon === "ticket-outline" ? (
+        <Ionicons name={icon} size={20} color={isFocused ? BrandColors.purple : BrandColors.white} />
+      ) : (
+        <Image source={icon} style={[styles.icon, isFocused && styles.activeIcon]} resizeMode="contain" />
+      )}
       {isFocused && <Text style={styles.label} numberOfLines={1}>{label}</Text>}
     </Pressable>
   );
@@ -103,7 +96,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     boxShadow: "0 6px 18px rgba(0, 0, 0, 0.25)",
   },
-  hidden: { display: "none" },
   button: {
     height: 40,
     minWidth: 44,

@@ -1,9 +1,10 @@
 import { BrandColors } from "@/constants/theme";
 import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
 import { createThemeStyles } from "@/hooks/use-theme";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
-  Animated,
+  Platform,
+  ScrollView,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -24,7 +25,11 @@ type Props = {
   onSave: (table: NewTable) => Promise<void> | void;
 };
 
-export function TableModal({ visible, onClose, onSave }: Props) {
+export function TableModal({ visible, ...props }: Props) {
+  return visible ? <TableModalForm {...props} /> : null;
+}
+
+function TableModalForm({ onClose, onSave }: Omit<Props, "visible">) {
   const { styles } = useStyles();
   const { scrollProps: formScroll } = useFocusedInputScroll();
   const [name, setName] = useState("");
@@ -33,61 +38,6 @@ export function TableModal({ visible, onClose, onSave }: Props) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const pendingSave = useRef(false);
-
-  const [mounted, setMounted] = useState(visible);
-  const scale = useRef(new Animated.Value(0.8)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-
-  function playPop() {
-    Animated.parallel([
-      Animated.spring(scale, {
-        toValue: 1,
-        friction: 6,
-        tension: 90,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }
-
-  function playClose() {
-    Animated.parallel([
-      Animated.timing(scale, {
-        toValue: 0.8,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-    ]).start(({ finished }) => {
-      if (finished) setMounted(false);
-    });
-  }
-
-  useEffect(() => {
-    if (visible) {
-      setName("");
-      setPrice("");
-      setCapacity("");
-      setError("");
-
-      if (mounted) {
-        playPop(); // reopened while the close animation was still running
-      } else {
-        setMounted(true); // fresh open, onShow plays the pop
-      }
-    } else if (mounted) {
-      playClose();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
 
   async function handleSave() {
     if (pendingSave.current) return;
@@ -141,21 +91,19 @@ export function TableModal({ visible, onClose, onSave }: Props) {
 
   return (
     <Modal
-      visible={mounted}
-      animationType="fade"
+      animationType={Platform.OS === "web" ? "none" : "fade"}
       transparent
-      onShow={playPop}
       onRequestClose={cancel}
     >
       <KeyboardAvoidingView
         behavior="padding"
         style={styles.backdrop}
       >
-        <Animated.ScrollView
+        <ScrollView
           {...formScroll}
           contentContainerStyle={styles.form}
           keyboardShouldPersistTaps="handled"
-          style={[styles.card, { opacity, transform: [{ scale }] }]}
+          style={styles.card}
         >
           <Text style={styles.title}>Add table</Text>
 
@@ -168,12 +116,13 @@ export function TableModal({ visible, onClose, onSave }: Props) {
             value={name}
             onChangeText={setName}
             presets={TABLE_NAME_PRESETS}
-            disabled={!visible || saving}
+            disabled={saving}
             cardStyle={styles.inputCard}
           />
 
           <FormInput
             label="Price"
+            accessibilityLabel="Table price"
             value={price}
             onChangeText={(value) => setPrice(value.replace(/[^0-9.]/g, ""))}
             placeholder="0 for free"
@@ -183,6 +132,7 @@ export function TableModal({ visible, onClose, onSave }: Props) {
 
           <FormInput
             label="Capacity"
+            accessibilityLabel="Table capacity"
             value={capacity}
             onChangeText={(value) => setCapacity(value.replace(/[^0-9]/g, ""))}
             placeholder="Minimum of 1"
@@ -193,6 +143,7 @@ export function TableModal({ visible, onClose, onSave }: Props) {
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <Pressable
+            accessibilityRole="button"
             onPress={handleSave}
             disabled={saving}
             style={[styles.saveButton, saving && styles.disabled]}
@@ -203,13 +154,14 @@ export function TableModal({ visible, onClose, onSave }: Props) {
           </Pressable>
 
           <Pressable
+            accessibilityRole="button"
             onPress={cancel}
             disabled={saving}
             style={styles.cancelButton}
           >
             <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
-        </Animated.ScrollView>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );

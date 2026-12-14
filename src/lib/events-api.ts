@@ -85,10 +85,11 @@ async function getApiError(res: Response, fallback: string): Promise<Error> {
   return new Error(message ?? fallback);
 }
 
-export async function fetchEvents(scope?: "mine", signal?: AbortSignal): Promise<EventDto[]> {
+export async function fetchEvents(scope?: "mine" | "feed", signal?: AbortSignal): Promise<EventDto[]> {
   const token = await getToken();
+  const query = scope === "feed" ? "?sort=recent" : scope === "mine" ? "?scope=mine" : "";
   const res = await fetch(
-    `${API_URL}/api/events${scope ? `?scope=${scope}` : ""}`,
+    `${API_URL}/api/events${query}`,
     { headers: authHeaders(token), signal },
   );
 

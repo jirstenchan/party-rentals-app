@@ -1,4 +1,5 @@
-import { Tabs, useSegments } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { Tabs } from "expo-router";
 import {
   BottomTabBar,
   type BottomTabBarButtonProps,
@@ -33,7 +34,6 @@ import {
   BottomTabHeight,
   BottomTabInset,
 } from "@/constants/theme";
-import { TabBarVisibilityContext } from "@/lib/tab-bar-visibility";
 
 const barColor = "#6C2CF5";
 const inactiveTint = "#FFFFFF";
@@ -82,7 +82,7 @@ function SequentialTabBar(props: BottomTabBarProps) {
 type ExpandingTabButtonProps = BottomTabBarButtonProps & {
   name: string;
   label: string;
-  icon: ImageSourcePropType;
+  icon: ImageSourcePropType | "ticket-outline";
 };
 
 function ExpandingTabButton({
@@ -106,7 +106,7 @@ function ExpandingTabButton({
   const labelStyle = useAnimatedStyle(() => {
     const expansion = progress.get();
     return {
-      maxWidth: 72 * fontScale * expansion,
+      maxWidth: 108 * fontScale * expansion,
       opacity: expansion,
     };
   });
@@ -119,17 +119,17 @@ function ExpandingTabButton({
     >
       <Reanimated.View aria-hidden style={[styles.pill, pillStyle]}>
         <View style={styles.icon}>
-          <Image
-            source={icon}
-            style={[styles.icon, styles.inactiveIcon]}
-            resizeMode="contain"
-          />
+          {icon === "ticket-outline" ? (
+            <Ionicons name={icon} size={20} color={inactiveTint} />
+          ) : (
+            <Image source={icon} style={[styles.icon, styles.inactiveIcon]} resizeMode="contain" />
+          )}
           <Reanimated.View style={[StyleSheet.absoluteFill, activeIconStyle]}>
-            <Image
-              source={icon}
-              style={[styles.icon, styles.activeIcon]}
-              resizeMode="contain"
-            />
+            {icon === "ticket-outline" ? (
+              <Ionicons name={icon} size={20} color={barColor} />
+            ) : (
+              <Image source={icon} style={[styles.icon, styles.activeIcon]} resizeMode="contain" />
+            )}
           </Reanimated.View>
         </View>
         <Reanimated.View style={[styles.labelClip, labelStyle]}>
@@ -145,7 +145,7 @@ function ExpandingTabButton({
 function expandingTabOptions(
   name: string,
   title: string,
-  icon: ImageSourcePropType,
+  icon: ExpandingTabButtonProps["icon"],
 ) {
   return {
     title,
@@ -161,20 +161,18 @@ const homeTab = expandingTabOptions(
   "Home",
   require("@/assets/images/tabIcons/home-hollow.png"),
 );
-const createTab = expandingTabOptions(
-  "create",
-  "Create",
-  require("@/assets/images/tabIcons/create.png"),
+const reservationsTab = expandingTabOptions(
+  "reservations",
+  "Reservations",
+  "ticket-outline",
 );
 const accountTab = expandingTabOptions(
   "account",
-  "Account",
+  "Profile",
   require("@/assets/images/tabIcons/profile.png"),
 );
 
 export default function AppTabs() {
-  const segments: readonly string[] = useSegments();
-  const activeTab = segments[1];
   const { width } = useWindowDimensions();
   const { bottom, left, right } = useSafeAreaInsets();
   const horizontalMargin = Math.max(
@@ -182,9 +180,8 @@ export default function AppTabs() {
     (width - 300) / 2,
   );
 
-  const [hiddenOnCreate, setHiddenOnCreate] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
-  const hidden = keyboardVisible || (activeTab === "create" && hiddenOnCreate);
+  const hidden = keyboardVisible;
 
   const [translateY] = useState(() => new Animated.Value(0));
   const [opacity] = useState(() => new Animated.Value(1));
@@ -222,28 +219,26 @@ export default function AppTabs() {
   }, [bottom, hidden, translateY, opacity]);
 
   return (
-    <TabBarVisibilityContext.Provider value={setHiddenOnCreate}>
-      <Tabs
-        tabBar={(props) => <SequentialTabBar {...props} />}
-        screenOptions={{
-          headerShown: false,
-          tabBarShowLabel: false,
-          tabBarStyle: {
-            ...styles.bar,
-            bottom: bottom + BottomTabGap,
-            start: horizontalMargin,
-            end: horizontalMargin,
-            pointerEvents: hidden ? "none" : "auto",
-            transform: [{ translateY }],
-            opacity,
-          },
-        }}
-      >
-        <Tabs.Screen name="home" options={homeTab} />
-        <Tabs.Screen name="create" options={createTab} />
-        <Tabs.Screen name="account" options={accountTab} />
-      </Tabs>
-    </TabBarVisibilityContext.Provider>
+    <Tabs
+      tabBar={(props) => <SequentialTabBar {...props} />}
+      screenOptions={{
+        headerShown: false,
+        tabBarShowLabel: false,
+        tabBarStyle: {
+          ...styles.bar,
+          bottom: bottom + BottomTabGap,
+          start: horizontalMargin,
+          end: horizontalMargin,
+          pointerEvents: hidden ? "none" : "auto",
+          transform: [{ translateY }],
+          opacity,
+        },
+      }}
+    >
+      <Tabs.Screen name="home" options={homeTab} />
+      <Tabs.Screen name="reservations" options={{ ...reservationsTab, tabBarItemStyle: { flex: 1.55 } }} />
+      <Tabs.Screen name="account" options={accountTab} />
+    </Tabs>
   );
 }
 
