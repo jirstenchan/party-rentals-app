@@ -30,11 +30,10 @@ type EventPreviewProps = { event: EventDto; onPress: () => void };
 
 function EventArtwork({ url }: { url: string | null }) {
   const { theme } = useStyles();
-  return (
-    <>
-      <Ionicons name="calendar-outline" size={24} color={theme.textSecondary} />
-      {url && <Image source={url} recyclingKey={url} style={StyleSheet.absoluteFill} contentFit="cover" />}
-    </>
+  return url ? (
+    <Image source={url} recyclingKey={url} style={StyleSheet.absoluteFill} contentFit="cover" />
+  ) : (
+    <Ionicons name="calendar-outline" size={24} color={theme.textSecondary} />
   );
 }
 
