@@ -41,6 +41,7 @@ import { ImageZoomPreview } from "@/components/image-zoom-preview";
 
 import { TableModal } from "@/components/event/table-modal";
 import { TicketModal } from "@/components/event/ticket-modal";
+import { VenuePinField } from "@/components/event/venue-location";
 import { BrandColors, Colors, Radius, Spacing } from "@/constants/theme";
 import { createEvent, deleteEvent } from "@/data/event";
 import {
@@ -60,6 +61,7 @@ import { addTicket, NewTicket } from "@/data/ticket";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PartyLinkHeader } from "@/components/party-link-header";
 import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
+import type { VenuePin } from "@/lib/venue-pin";
 
 const stepTitles = ["Event details", "Date & venue", "Tickets & tables", "Payment QR", "Review event"];
 const stepFields = [
@@ -81,6 +83,7 @@ type EventToCreate = {
   name: string;
   description: string;
   location: string;
+  venuePin: VenuePin | null;
   capacity: number;
   startTime: Date;
   endTime: Date;
@@ -115,6 +118,7 @@ export function CreateEventForm({ onGoHome, onExit }: Props) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
+  const [venuePin, setVenuePin] = useState<VenuePin | null>(null);
   const [capacity, setCapacity] = useState("");
   const [startDate, setStartDate] = useState("");
   const [startClock, setStartClock] = useState("");
@@ -257,6 +261,7 @@ export function CreateEventForm({ onGoHome, onExit }: Props) {
     setName("");
     setDescription("");
     setLocation("");
+    setVenuePin(null);
     setCapacity("");
     setStartDate("");
     setStartClock("");
@@ -306,6 +311,7 @@ export function CreateEventForm({ onGoHome, onExit }: Props) {
       name: title,
       description: summary,
       location: venue,
+      venuePin,
       capacity: capacityNumber,
       startTime,
       endTime,
@@ -349,6 +355,7 @@ export function CreateEventForm({ onGoHome, onExit }: Props) {
         name: event.name,
         description: event.description,
         location: event.location,
+        venuePin: event.venuePin,
         capacity: event.capacity,
         startTime: event.startTime.toISOString(),
         endTime: event.endTime.toISOString(),
@@ -487,6 +494,7 @@ export function CreateEventForm({ onGoHome, onExit }: Props) {
       ? `${timeFormat.format(startTime)} – ${startDate !== endDate ? dateFormat.format(endTime) + ", " : ""}${timeFormat.format(endTime)}`
       : ""],
     ["Venue", venue],
+    ...(venuePin ? [["Map pin", "Set"]] : []),
     ["Capacity", `${capacityNumber} guests`],
     ["Admission", `${tickets.length} ticket ${tickets.length === 1 ? "type" : "types"} · ${tables.length} ${tables.length === 1 ? "table" : "tables"}`],
     ["Payment", "Host QR attached"],
@@ -620,6 +628,7 @@ export function CreateEventForm({ onGoHome, onExit }: Props) {
                       </View>
                     </View>
                     {renderInput("location", "Venue / location", { value: location, onChangeText: setLocation, placeholder: "Where is it happening?" })}
+                    <VenuePinField pin={venuePin} location={venue} onChange={setVenuePin} />
                     <View style={styles.columns}>
                       {renderInput("capacity", "Capacity", { value: capacity, onChangeText: (value) => setCapacity(value.replace(/[^0-9]/g, "")), placeholder: "Guests", keyboardType: "numeric" }, true)}
                       <View style={[styles.field, styles.fieldColumn]}>

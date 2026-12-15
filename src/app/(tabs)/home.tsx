@@ -3,13 +3,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
-  FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
   TextInput,
   View,
 } from "react-native";
+import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import Animated from "react-native-reanimated";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -30,6 +32,7 @@ import {
   Radius,
 } from "@/constants/theme";
 import { useEventEndClock } from "@/hooks/use-event-start-clock";
+import { useBottomRubberBand } from "@/hooks/use-bottom-rubber-band";
 import { EventDto, fetchEvents } from "@/lib/events-api";
 
 export default function HomeScreen() {
@@ -102,6 +105,64 @@ export default function HomeScreen() {
     );
   }, [allEvents, query]);
   const showSkeletons = loading && allEvents.length === 0;
+  const rubberBand = useBottomRubberBand(events.length > 0);
+
+  const eventList = (
+    <Animated.FlatList
+      data={events}
+      keyExtractor={(item) => item.id}
+      showsVerticalScrollIndicator={false}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      overScrollMode={Platform.OS === "android" ? "never" : undefined}
+      style={rubberBand.useCustomBounce ? rubberBand.stretchStyle : undefined}
+      onLayout={rubberBand.useCustomBounce ? rubberBand.onLayout : undefined}
+      onContentSizeChange={rubberBand.useCustomBounce ? rubberBand.onContentSizeChange : undefined}
+      onScroll={rubberBand.useCustomBounce ? rubberBand.onScroll : undefined}
+      scrollEventThrottle={rubberBand.useCustomBounce ? 16 : undefined}
+      contentContainerStyle={[
+        styles.list,
+        { paddingBottom: bottom + BottomTabInset + 12 },
+      ]}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing && !showSkeletons}
+          onRefresh={onRefresh}
+          tintColor={theme.accent}
+        />
+      }
+      ListEmptyComponent={
+        showSkeletons ? (
+          <FeedEventSkeleton />
+        ) : (
+          <View style={styles.emptyContainer}>
+            {error ? (
+              <>
+                <ThemedText themeColor="textSecondary" style={styles.empty}>
+                  {error}
+                </ThemedText>
+
+                <Pressable onPress={loadEvents} style={styles.retryButton}>
+                  <ThemedText style={styles.retryText}>
+                    Try Again
+                  </ThemedText>
+                </Pressable>
+              </>
+            ) : (
+              <ThemedText themeColor="textSecondary" style={styles.empty}>
+                {query.trim()
+                  ? "No events match your search."
+                  : "No events available right now."}
+              </ThemedText>
+            )}
+          </View>
+        )
+      }
+      renderItem={({ item }) => (
+        <FeedEventCard event={item} now={eventEndClock} />
+      )}
+    />
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -134,55 +195,17 @@ export default function HomeScreen() {
           <Ionicons name="search-outline" size={24} color={theme.textSecondary} />
         </View>
 
-        {/* Events */}
-        <FlatList
-          data={events}
-          keyExtractor={(item) => item.id}
-          showsVerticalScrollIndicator={false}
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[
-            styles.list,
-            { paddingBottom: bottom + BottomTabInset + 12 },
-          ]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing && !showSkeletons}
-              onRefresh={onRefresh}
-              tintColor={theme.accent}
-            />
-          }
-          ListEmptyComponent={
-            showSkeletons ? (
-              <FeedEventSkeleton />
-            ) : (
-              <View style={styles.emptyContainer}>
-                {error ? (
-                  <>
-                    <ThemedText themeColor="textSecondary" style={styles.empty}>
-                      {error}
-                    </ThemedText>
-
-                    <Pressable onPress={loadEvents} style={styles.retryButton}>
-                      <ThemedText style={styles.retryText}>
-                        Try Again
-                      </ThemedText>
-                    </Pressable>
-                  </>
-                ) : (
-                  <ThemedText themeColor="textSecondary" style={styles.empty}>
-                    {query.trim()
-                      ? "No events match your search."
-                      : "No events available right now."}
-                  </ThemedText>
-                )}
+        {rubberBand.useCustomBounce ? (
+          <GestureHandlerRootView style={styles.listViewport}>
+            <GestureDetector gesture={rubberBand.pullGesture}>
+              <View style={styles.listViewport} collapsable={false}>
+                <GestureDetector gesture={rubberBand.scrollGesture}>
+                  {eventList}
+                </GestureDetector>
               </View>
-            )
-          }
-          renderItem={({ item }) => (
-            <FeedEventCard event={item} now={eventEndClock} />
-          )}
-        />
+            </GestureDetector>
+          </GestureHandlerRootView>
+        ) : eventList}
       </SafeAreaView>
     </ThemedView>
   );
@@ -216,6 +239,7 @@ const useStyles = createThemeStyles((theme) =>
     searchInput: { flex: 1, fontSize: 15, minHeight: 42, color: theme.text },
 
     // List
+    listViewport: { flex: 1, overflow: "hidden" },
     list: {
       gap: FEED_EVENT_CARD_GAP,
     },

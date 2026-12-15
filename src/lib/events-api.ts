@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { VenuePin } from "@/lib/venue-pin";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -9,6 +10,7 @@ export type EventDto = {
   name: string;
   description?: string | null;
   location?: string | null;
+  venuePin?: VenuePin | null;
   capacity?: number | null;
   ticketAvailability?: EventCapacity | null;
   startingTicketPrice?: number | null;

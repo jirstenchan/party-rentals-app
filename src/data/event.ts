@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { VenuePin } from "@/lib/venue-pin";
 
 export type EventStatus = "draft" | "published" | "cancelled";
 
@@ -7,6 +8,7 @@ export type Event = {
   name: string;
   description: string;
   location: string;
+  venuePin?: VenuePin | null;
   capacity: number; // fixed typo: was "capactiy"
   startTime: string; // ISO string
   endTime: string; // ISO string
@@ -21,6 +23,7 @@ export type NewEvent = {
   name: string;
   description?: string;
   location?: string;
+  venuePin?: VenuePin | null;
   capacity?: number;
   startTime: string; // use date.toISOString()
   endTime: string;
