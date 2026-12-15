@@ -48,6 +48,7 @@ function formatTicketInfo(event: EventDto, salesOpen: boolean, now: number) {
 export function FeedEventCard({ event, now }: { event: EventDto; now: number }) {
   const { styles, theme, scheme } = useStyles();
   const router = useRouter();
+  const hostName = event.hostName?.trim();
   const date = formatDate(event.startTime);
   const location = event.location || "Location not specified";
   const salesOpen = getTicketPurchaseBlockReason(event, now) === null;
@@ -61,7 +62,14 @@ export function FeedEventCard({ event, now }: { event: EventDto; now: number }) 
   const iconColors = scheme === "dark"
     ? { date: "#F1BE27", location: "#FF7300", favorite: "#FF005C" }
     : { date: "#866008", location: "#B74C00", favorite: "#D9004E" };
-  const detailsLabel = [`View ${event.name}`, date, location, ticketInfo, capacity]
+  const detailsLabel = [
+    `View ${event.name}`,
+    hostName && `Hosted by ${hostName}`,
+    date,
+    location,
+    ticketInfo,
+    capacity,
+  ]
     .filter(Boolean)
     .join(", ");
 
@@ -78,14 +86,15 @@ export function FeedEventCard({ event, now }: { event: EventDto; now: number }) 
         tabIndex={-1}
         style={({ pressed }) => [styles.poster, pressed && styles.pressed]}
       >
-        <Ionicons name="calendar-outline" size={36} color={theme.textSecondary} />
-        {event.eventImageUrl && (
+        {event.eventImageUrl ? (
           <Image
             source={event.eventImageUrl}
             recyclingKey={event.eventImageUrl}
             contentFit="cover"
             style={StyleSheet.absoluteFill}
           />
+        ) : (
+          <Ionicons name="calendar-outline" size={36} color={theme.textSecondary} />
         )}
       </Pressable>
 
@@ -96,7 +105,12 @@ export function FeedEventCard({ event, now }: { event: EventDto; now: number }) 
           accessibilityLabel={detailsLabel}
           style={({ pressed }) => [styles.details, pressed && styles.pressed]}
         >
-          <ThemedText style={styles.title}>{event.name}</ThemedText>
+          <ThemedText style={styles.title}>
+            {event.name}
+            {hostName ? (
+              <ThemedText style={styles.host}>{`  by\u00a0${hostName}`}</ThemedText>
+            ) : null}
+          </ThemedText>
           <View style={styles.info}>
             <View style={styles.metadata}>
               <View style={styles.infoRow}>
@@ -180,6 +194,12 @@ const useStyles = createThemeStyles((theme) => {
       lineHeight: 21,
       fontWeight: "700",
       paddingEnd: 44,
+    },
+    host: {
+      fontSize: 12,
+      lineHeight: 21,
+      fontWeight: "400",
+      color: mutedText,
     },
     info: {
       flexDirection: "row",

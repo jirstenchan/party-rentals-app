@@ -19,6 +19,7 @@ import { uploadProofImage, type PickedImage } from "@/data/image";
 import { useFocusedInputScroll } from "@/hooks/use-focused-input-scroll";
 import { formatTableHoldTime, tableHoldSeconds, useTableHoldClock } from "@/hooks/use-table-hold-clock";
 import { fetchEvent, submitPayment, type EventDetailDto } from "@/lib/events-api";
+import { finishPayment } from "@/lib/payment-navigation";
 import {
   cancelTableReservation,
   cancelTicketHold,
@@ -80,9 +81,12 @@ function PaymentCheckout({
   const table = payment?.booking.itemType === "table";
   const hasTicketHold = !!payment && !table && !expired && !holdFinished;
 
-  const allowLeaving = usePreventRemove(hasTicketHold, ({ repeat }) => {
-    void abandonTicketHold(repeat);
-  });
+  const allowLeaving = usePreventRemove(
+    hasTicketHold || (working === "submit" && !holdFinished),
+    ({ repeat }) => {
+      if (hasTicketHold && !inFlight.current) void abandonTicketHold(repeat);
+    },
+  );
 
   useEffect(() => {
     const request = new AbortController();
@@ -104,10 +108,7 @@ function PaymentCheckout({
           throw new Error("This reservation hold has expired.");
         }
         if (booking.reservationStatus !== "Pending" || booking.unitPrice <= 0 || submitted || tables[0]?.paymentSubmitted) {
-          router.replace({
-            pathname: "/booking/[id]",
-            params: { id: booking.reservationItemId, reservationId: booking.reservationId },
-          });
+          finishPayment(router, booking, "details");
           return;
         }
         if (booking.itemType === "table" && !tables[0]) throw new Error("Table reservation not found.");
@@ -176,20 +177,24 @@ function PaymentCheckout({
       if (!alreadySubmitted) {
         const url = uploadedUrl.current ?? (await uploadProofImage(proof)).publicUrl;
         uploadedUrl.current = url;
-        await submitPayment(booking.reservationItemId, reference.trim(), url);
+        try {
+          await submitPayment(booking.reservationItemId, reference.trim(), url);
+        } catch (e) {
+          // The host may have received the proof even if the response was lost.
+          if (!(await hasSubmittedBookingPayment(booking).catch(() => false))) throw e;
+        }
       }
-      setHoldFinished(true);
-      allowLeaving();
-      router.replace({
-        pathname: "/payment-proof",
-        params: { reservationId: booking.reservationId, reservationItemId: booking.reservationItemId },
-      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't submit your receipt.");
-    } finally {
       inFlight.current = false;
       setWorking(null);
+      return;
     }
+
+    // Keep submission locked until checkout unmounts, including during the transition.
+    setHoldFinished(true);
+    allowLeaving();
+    finishPayment(router, payment.booking, "receipt");
   }
 
   async function abandonTicketHold(leave: () => void) {
@@ -241,6 +246,7 @@ function PaymentCheckout({
       step="03 / 03 · PAYMENT"
       title="Pay the host"
       description="Send the exact amount using GCash, then attach your transfer receipt."
+      back={working !== "submit"}
       keyboard
       scrollProps={scrollProps}
       footer={ready ? (

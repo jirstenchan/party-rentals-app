@@ -10,7 +10,12 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  GestureDetector,
+  GestureHandlerRootView,
+  RefreshControl as GestureRefreshControl,
+  ScrollView as GestureScrollView,
+} from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import {
   SafeAreaView,
@@ -106,6 +111,7 @@ export default function HomeScreen() {
   }, [allEvents, query]);
   const showSkeletons = loading && allEvents.length === 0;
   const rubberBand = useBottomRubberBand(events.length > 0);
+  const FeedRefreshControl = rubberBand.useCustomBounce ? GestureRefreshControl : RefreshControl;
 
   const eventList = (
     <Animated.FlatList
@@ -115,17 +121,19 @@ export default function HomeScreen() {
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       overScrollMode={Platform.OS === "android" ? "never" : undefined}
-      style={rubberBand.useCustomBounce ? rubberBand.stretchStyle : undefined}
+      renderScrollComponent={rubberBand.useCustomBounce ? (props) => (
+        <GestureScrollView {...props} simultaneousWith={rubberBand.pullGesture} />
+      ) : undefined}
       onLayout={rubberBand.useCustomBounce ? rubberBand.onLayout : undefined}
       onContentSizeChange={rubberBand.useCustomBounce ? rubberBand.onContentSizeChange : undefined}
       onScroll={rubberBand.useCustomBounce ? rubberBand.onScroll : undefined}
-      scrollEventThrottle={rubberBand.useCustomBounce ? 16 : undefined}
+      scrollEventThrottle={rubberBand.useCustomBounce ? 1 : undefined}
       contentContainerStyle={[
         styles.list,
         { paddingBottom: bottom + BottomTabInset + 12 },
       ]}
       refreshControl={
-        <RefreshControl
+        <FeedRefreshControl
           refreshing={refreshing && !showSkeletons}
           onRefresh={onRefresh}
           tintColor={theme.accent}
@@ -198,11 +206,9 @@ export default function HomeScreen() {
         {rubberBand.useCustomBounce ? (
           <GestureHandlerRootView style={styles.listViewport}>
             <GestureDetector gesture={rubberBand.pullGesture}>
-              <View style={styles.listViewport} collapsable={false}>
-                <GestureDetector gesture={rubberBand.scrollGesture}>
-                  {eventList}
-                </GestureDetector>
-              </View>
+              <Animated.View style={[styles.listViewport, rubberBand.stretchStyle]}>
+                {eventList}
+              </Animated.View>
             </GestureDetector>
           </GestureHandlerRootView>
         ) : eventList}
