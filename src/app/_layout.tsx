@@ -53,7 +53,7 @@ function RootNavigator({ session }: { session: ReturnType<typeof useSession> }) 
 
   return (
     <ThemeProvider value={navigationThemes[scheme]}>
-      <AnimatedSplashOverlay />
+      <AnimatedSplashOverlay ready={!loading} />
       {loading ? (
         <View
           style={{
