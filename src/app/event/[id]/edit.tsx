@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 import { DateTimePartField } from "@/components/event/date-time-field";
 import { TableModal } from "@/components/event/table-modal";
 import { TicketModal } from "@/components/event/ticket-modal";
+import { VenuePinField } from "@/components/event/venue-location";
 import {
   AccountButton,
   AccountCard,
@@ -20,6 +21,7 @@ import { isUpcomingEvent, useEventStartClock } from "@/hooks/use-event-start-clo
 import { useSession } from "@/hooks/use-session";
 import { useTheme } from "@/hooks/use-theme";
 import { fetchEvent, type EventDetailDto, type EventTicketDto } from "@/lib/events-api";
+import type { VenuePin } from "@/lib/venue-pin";
 
 type Feedback = { field: string; message: string; error?: boolean };
 
@@ -92,6 +94,10 @@ export default function EditEventScreen() {
 function EventEditor({ initialEvent }: { initialEvent: EventDetailDto }) {
   const [event, setEvent] = useState(initialEvent);
   const [location, setLocation] = useState(initialEvent.location ?? "");
+  const [venuePin, setVenuePin] = useState<VenuePin | null>(initialEvent.venuePin ?? null);
+  const previousPin = event.venuePin ?? null;
+  const pinChanged =
+    venuePin?.latitude !== previousPin?.latitude || venuePin?.longitude !== previousPin?.longitude;
   const [ticketModalVisible, setTicketModalVisible] = useState(false);
   const [tableModalVisible, setTableModalVisible] = useState(false);
   const [deadline, setDeadline] = useState<{ id: string; date: string } | null>(null);
@@ -130,9 +136,14 @@ function EventEditor({ initialEvent }: { initialEvent: EventDetailDto }) {
       return;
     }
     void save("location", async () => {
-      const updated = await updateEvent(event.id, { location: nextLocation });
+      const updated = await updateEvent(event.id, {
+        location: nextLocation,
+        ...(pinChanged ? { venuePin } : {}),
+      });
       setLocation(updated.location);
-      setEvent((current) => ({ ...current, location: updated.location }));
+      const savedPin = updated.venuePin ?? null;
+      setVenuePin(savedPin);
+      setEvent((current) => ({ ...current, location: updated.location, venuePin: savedPin }));
       return "Location updated.";
     });
   }
@@ -190,11 +201,12 @@ function EventEditor({ initialEvent }: { initialEvent: EventDetailDto }) {
           editable={busy === null}
           error={feedback?.field === "location" && feedback.error ? feedback.message : undefined}
         />
+        <VenuePinField pin={venuePin} location={location} onChange={setVenuePin} disabled={busy !== null} />
         <AccountButton
           label="Save location"
           onPress={saveLocation}
           busy={busy === "location"}
-          disabled={busy !== null || location.trim() === event.location}
+          disabled={busy !== null || (location.trim() === event.location && !pinChanged)}
         />
         {feedback?.field === "location" && !feedback.error && (
           <AccountMessage>{feedback.message}</AccountMessage>

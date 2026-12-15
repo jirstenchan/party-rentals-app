@@ -1,6 +1,7 @@
 // app/_layout.tsx
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import { Colors, type AppColors } from "@/constants/theme";
+import { useReservationNotifications } from "@/hooks/use-reservation-notifications";
 import { SavedEventsProvider } from "@/hooks/use-saved-events";
 import { useSession } from "@/hooks/use-session";
 import { useThemeScheme } from "@/hooks/use-theme";
@@ -46,6 +47,7 @@ function RootNavigator({ session }: { session: ReturnType<typeof useSession> }) 
   const scheme = useThemeScheme();
   const theme = Colors[scheme];
   const { seen } = useOnboarding();
+  useReservationNotifications(seen ? session?.user.id : undefined);
 
   const loading = session === undefined || seen === undefined;
 

@@ -19,6 +19,7 @@ import { EventScreenSkeleton } from "@/components/event/event-screen-skeleton";
 import { SaveEventButton } from "@/components/event/save-event-button";
 import { TicketScanner } from "@/components/event/ticket-scanner";
 import { VenueMapCard } from "@/components/event/venue-map-card";
+import { EventVenueLocation } from "@/components/event/venue-location";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { BrandColors, Colors, Radius } from "@/constants/theme";
@@ -365,6 +366,7 @@ export default function EventDetailsScreen() {
                     <VenueMapCard key={event.mapUrl} uri={event.mapUrl} eventName={event.name} />
                   </View>
                 )}
+                <EventVenueLocation location={event.location} pin={event.venuePin} />
               </View>
             </Animated.ScrollView>
 

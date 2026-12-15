@@ -2,6 +2,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useLayoutEffect, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+} from "react-native-reanimated";
 
 import { ThemedText } from "@/components/themed-text";
 import { BrandColors, Colors, Radius } from "@/constants/theme";
@@ -10,6 +15,11 @@ import type { EventDto } from "@/lib/events-api";
 
 const HOSTED_CARD_INSET = 14;
 const HOSTED_CARD_GAP = 12;
+const DOT_TARGET_WIDTH = 30;
+const DOT_TARGET_HEIGHT = 44;
+const DOT_HEIGHT = 7;
+const ACTIVE_DOT_WIDTH = 18;
+const MAX_VISIBLE_DOTS = 7;
 
 const shortDate = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" });
 const dateMonth = new Intl.DateTimeFormat("en-PH", { month: "short" });
@@ -38,17 +48,32 @@ export function HostedEventCarousel({
   const { styles } = useStyles();
   const list = useRef<FlatList<EventDto>>(null);
   const currentPage = useRef(0);
+  const pageProgress = useSharedValue(0);
+  const reduceMotion = useReducedMotion();
   const [pageWidth, setPageWidth] = useState(0);
   const [activePage, setActivePage] = useState(0);
   const lastPage = Math.max(0, events.length - 1);
+  const visibleDots = Math.min(events.length, MAX_VISIBLE_DOTS, Math.max(1, Math.floor(pageWidth / DOT_TARGET_WIDTH)));
+  const maxRailOffset = events.length - visibleDots;
+  const firstVisibleDot = Math.min(maxRailOffset, Math.max(0, activePage - Math.floor(visibleDots / 2)));
+
+  const railMotion = useAnimatedStyle(() => {
+    const offset = Math.max(0, Math.min(maxRailOffset, pageProgress.get() - Math.floor(visibleDots / 2)));
+    return { transform: [{ translateX: -offset * DOT_TARGET_WIDTH }] };
+  });
+
+  const indicatorMotion = useAnimatedStyle(() => ({
+    transform: [{ translateX: pageProgress.get() * DOT_TARGET_WIDTH }],
+  }));
 
   useLayoutEffect(() => {
     // Keep the page aligned when the viewport or number of events changes.
     const page = Math.min(currentPage.current, lastPage);
     currentPage.current = page;
     setActivePage(page);
+    pageProgress.set(page);
     list.current?.scrollToOffset({ offset: page * pageWidth, animated: false });
-  }, [lastPage, pageWidth]);
+  }, [lastPage, pageProgress, pageWidth]);
 
   return (
     <View
@@ -65,8 +90,9 @@ export function HostedEventCarousel({
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={16}
             onScroll={({ nativeEvent }) => {
-              const index = Math.round(nativeEvent.contentOffset.x / pageWidth);
-              const page = Math.max(0, Math.min(lastPage, index));
+              const progress = Math.max(0, Math.min(lastPage, nativeEvent.contentOffset.x / pageWidth));
+              const page = Math.round(progress);
+              pageProgress.set(reduceMotion ? page : progress);
               if (page !== currentPage.current) {
                 currentPage.current = page;
                 setActivePage(page);
@@ -87,24 +113,39 @@ export function HostedEventCarousel({
           />
           {events.length > 1 && (
             <View style={styles.pagination}>
-              {events.map((event, index) => {
-                const selected = index === activePage;
-                return (
-                  <Pressable
-                    key={event.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Hosted event ${index + 1} of ${events.length}, ${event.name}`}
-                    accessibilityState={{ selected }}
-                    aria-current={selected ? "step" : undefined}
-                    onPress={() =>
-                      list.current?.scrollToOffset({ offset: index * pageWidth, animated: true })
-                    }
-                    style={({ pressed }) => [styles.dotButton, pressed && styles.pressed]}
-                  >
-                    <View style={[styles.dot, selected && styles.activeDot]} />
-                  </Pressable>
-                );
-              })}
+              <View style={[styles.dotWindow, { width: visibleDots * DOT_TARGET_WIDTH }]}>
+                <Animated.View style={[styles.dotRail, { width: events.length * DOT_TARGET_WIDTH }, railMotion]}>
+                  {events.map((event, index) => {
+                    const selected = index === activePage;
+                    const visible = index >= firstVisibleDot && index < firstVisibleDot + visibleDots;
+                    return (
+                      <Pressable
+                        key={event.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Hosted event ${index + 1} of ${events.length}, ${event.name}`}
+                        accessibilityState={{ selected }}
+                        aria-current={selected ? "step" : undefined}
+                        aria-hidden={!visible}
+                        focusable={visible}
+                        tabIndex={visible ? 0 : -1}
+                        onPress={() =>
+                          list.current?.scrollToOffset({ offset: index * pageWidth, animated: !reduceMotion })
+                        }
+                        style={({ pressed }) => [styles.dotButton, pressed && styles.pressed]}
+                      >
+                        <View style={styles.dot} />
+                      </Pressable>
+                    );
+                  })}
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[styles.activeDot, indicatorMotion]}
+                  />
+                </Animated.View>
+              </View>
+              {maxRailOffset > 0 && (
+                <ThemedText style={styles.pageCount}>{activePage + 1} / {events.length}</ThemedText>
+              )}
             </View>
           )}
         </>
@@ -187,24 +228,36 @@ const useStyles = createThemeStyles((theme) => {
   return StyleSheet.create({
     carousel: { marginHorizontal: HOSTED_CARD_INSET - HOSTED_CARD_GAP / 2 },
     carouselPage: { paddingHorizontal: HOSTED_CARD_GAP / 2 },
-    pagination: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      justifyContent: "center",
-    },
+    pagination: { alignItems: "center" },
+    dotWindow: { overflow: "hidden" },
+    dotRail: { flexDirection: "row", alignItems: "center" },
     dotButton: {
-      width: 40,
-      height: 36,
+      width: DOT_TARGET_WIDTH,
+      height: DOT_TARGET_HEIGHT,
       alignItems: "center",
       justifyContent: "center",
     },
     dot: {
-      width: 7,
-      height: 7,
+      width: DOT_HEIGHT,
+      height: DOT_HEIGHT,
       borderRadius: Radius.full,
       backgroundColor: theme.controlBorder,
     },
-    activeDot: { width: 16, backgroundColor: theme.accent },
+    activeDot: {
+      position: "absolute",
+      left: (DOT_TARGET_WIDTH - ACTIVE_DOT_WIDTH) / 2,
+      top: (DOT_TARGET_HEIGHT - DOT_HEIGHT) / 2,
+      width: ACTIVE_DOT_WIDTH,
+      height: DOT_HEIGHT,
+      borderRadius: Radius.full,
+      backgroundColor: theme.accent,
+    },
+    pageCount: {
+      color: theme.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+      fontVariant: ["tabular-nums"],
+    },
     card: {
       borderRadius: Radius.large,
       overflow: "hidden",
