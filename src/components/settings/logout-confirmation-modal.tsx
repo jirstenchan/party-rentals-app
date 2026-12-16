@@ -1,6 +1,5 @@
 import { createThemeStyles } from "@/hooks/use-theme";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -45,15 +44,9 @@ export function LogoutConfirmationModal({ visible, onCancel }: Props) {
   }
 
   useEffect(() => {
-    if (visible) {
-      if (mounted) {
-        playPop(); // reopened while the close animation was still running
-      } else {
-        setMounted(true); // fresh open, onShow will play the pop
-      }
-    } else if (mounted) {
-      playClose();
-    }
+    if (!mounted) return;
+    if (visible) playPop(); // reopened during the close animation
+    else playClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
@@ -73,7 +66,6 @@ export function LogoutConfirmationModal({ visible, onCancel }: Props) {
     ]).start();
   }
 
-  const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutInProgress = useRef(false);
 
@@ -90,12 +82,11 @@ export function LogoutConfirmationModal({ visible, onCancel }: Props) {
     setLoggingOut(true);
 
     try {
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope: "local" });
 
       if (error) throw error;
 
       onCancel();
-      //router.replace("/login");
     } catch (error) {
       Alert.alert(
         "Unable to log out",
@@ -111,8 +102,12 @@ export function LogoutConfirmationModal({ visible, onCancel }: Props) {
     <Modal
       transparent
       animationType="fade"
-      visible={mounted}
-      onShow={playPop}
+      visible={visible || mounted}
+      onShow={() => {
+        setMounted(true);
+        if (visible) playPop();
+        else playClose();
+      }}
       statusBarTranslucent
       onRequestClose={handleCancel}
     >

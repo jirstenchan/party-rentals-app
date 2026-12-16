@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { authenticatedFetch } from "@/lib/auth-fetch";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -58,27 +58,15 @@ export type ReservationSchedule = Pick<
   "reservationItemId" | "eventStartTime"
 > & { eventEndTime?: string };
 
-function authHeaders(token: string | null): Record<string, string> {
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
-async function getToken(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
-}
-
 export async function fetchMyReservations(
   signal?: AbortSignal,
   reservationId?: string,
 ): Promise<ReservationRowDto[]> {
-  const token = await getToken();
   const filter = reservationId ? `&reservationId=${encodeURIComponent(reservationId)}` : "";
-  const res = await fetch(`${API_URL}/api/reservations?scope=mine${filter}`, {
-    headers: authHeaders(token),
+  const res = await authenticatedFetch(`${API_URL}/api/reservations?scope=mine${filter}`, {
     signal,
   });
 
-  if (res.status === 401) throw new Error("You need to sign in.");
   if (!res.ok) throw new Error("Couldn't load reservations.");
   const body: { data: ReservationRowDto[] } = await res.json();
   return body.data;
@@ -96,10 +84,8 @@ export async function fetchMyBooking(
 }
 
 export async function hasSubmittedBookingPayment(booking: ReservationRowDto, signal?: AbortSignal) {
-  const token = await getToken();
   const id = encodeURIComponent(booking.reservationId);
-  const res = await fetch(`${API_URL}/api/payments?reservationId=${id}`, {
-    headers: authHeaders(token),
+  const res = await authenticatedFetch(`${API_URL}/api/payments?reservationId=${id}`, {
     signal,
   });
   if (!res.ok) throw new Error("Couldn't load the payment status.");
@@ -111,15 +97,12 @@ export async function fetchMyTableReservations(
   signal?: AbortSignal,
   reservationItemId?: string,
 ): Promise<MyTableReservation[]> {
-  const token = await getToken();
   const filter = reservationItemId
     ? `?reservationItemId=${encodeURIComponent(reservationItemId)}`
     : "";
-  const res = await fetch(`${API_URL}/api/reservations/tables${filter}`, {
-    headers: authHeaders(token),
+  const res = await authenticatedFetch(`${API_URL}/api/reservations/tables${filter}`, {
     signal,
   });
-  if (res.status === 401) throw new Error("You need to sign in.");
   if (!res.ok) throw new Error("Couldn't load table reservations.");
   const body: { data: MyTableReservation[] } = await res.json();
   if (reservationItemId || body.data.every((booking) => booking.eventEndTime)) {
@@ -142,26 +125,21 @@ export async function saveTableGuestNames(
   names: string[],
   expectedNames: string[],
 ): Promise<string[]> {
-  const token = await getToken();
-  const res = await fetch(`${API_URL}/api/reservations/tables`, {
+  const res = await authenticatedFetch(`${API_URL}/api/reservations/tables`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reservationItemId, names, expectedNames }),
   });
-  if (res.status === 401) throw new Error("You need to sign in.");
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error ?? "Couldn't save guest names.");
   return body.data;
 }
 
 export async function cancelTableReservation(reservationItemId: string): Promise<void> {
-  const token = await getToken();
   const id = encodeURIComponent(reservationItemId);
-  const res = await fetch(`${API_URL}/api/reservations/tables?reservationItemId=${id}`, {
+  const res = await authenticatedFetch(`${API_URL}/api/reservations/tables?reservationItemId=${id}`, {
     method: "DELETE",
-    headers: authHeaders(token),
   });
-  if (res.status === 401) throw new Error("You need to sign in.");
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new Error(body?.error ?? "Couldn't cancel this reservation.");
@@ -169,13 +147,10 @@ export async function cancelTableReservation(reservationItemId: string): Promise
 }
 
 export async function cancelTicketHold(reservationItemId: string): Promise<void> {
-  const token = await getToken();
   const id = encodeURIComponent(reservationItemId);
-  const res = await fetch(`${API_URL}/api/reservations?reservationItemId=${id}`, {
+  const res = await authenticatedFetch(`${API_URL}/api/reservations?reservationItemId=${id}`, {
     method: "DELETE",
-    headers: authHeaders(token),
   });
-  if (res.status === 401) throw new Error("You need to sign in.");
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new Error(body?.error ?? "Couldn't cancel this ticket hold.");
@@ -198,13 +173,12 @@ export async function checkInTicket(
   ticketCode: string,
   signal: AbortSignal,
 ): Promise<TicketScanResult> {
-  const token = await getToken();
   const path = eventId
     ? `/api/events/${encodeURIComponent(eventId)}/guests`
     : "/api/ticket/check-in";
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await authenticatedFetch(`${API_URL}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ itemId: ticketCode }),
     signal,
   });
