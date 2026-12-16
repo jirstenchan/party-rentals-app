@@ -3,7 +3,7 @@ import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import { Colors, type AppColors } from "@/constants/theme";
 import { useReservationNotifications } from "@/hooks/use-reservation-notifications";
 import { SavedEventsProvider } from "@/hooks/use-saved-events";
-import { useSession } from "@/hooks/use-session";
+import { useSession, useSessionRefresh } from "@/hooks/use-session";
 import { useThemeScheme } from "@/hooks/use-theme";
 import { OnboardingProvider, useOnboarding } from "@/lib/onboarding";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
@@ -34,6 +34,7 @@ const navigationThemes = {
 
 export default function RootLayout() {
   const session = useSession();
+  useSessionRefresh();
   return (
     <OnboardingProvider>
       <SavedEventsProvider userId={session?.user.id}>
@@ -53,7 +54,7 @@ function RootNavigator({ session }: { session: ReturnType<typeof useSession> }) 
 
   return (
     <ThemeProvider value={navigationThemes[scheme]}>
-      <AnimatedSplashOverlay />
+      <AnimatedSplashOverlay ready={!loading} />
       {loading ? (
         <View
           style={{
@@ -87,7 +88,7 @@ function RootNavigator({ session }: { session: ReturnType<typeof useSession> }) 
           </Stack.Protected>
 
           {/* Logged in */}
-          <Stack.Protected guard={!!seen && !!session}>
+          <Stack.Protected guard={!!seen && !!session} redirectTo={seen ? "/login" : "/onboarding"}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="create" />
             <Stack.Screen name="entry-pass/[id]" />

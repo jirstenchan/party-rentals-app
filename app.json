@@ -4,16 +4,13 @@
     "slug": "expoFinalProj",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/setup/Logo_NoName.png",
+    "icon": "./assets/images/setup/partylink-icon.png",
     "scheme": "expofinalproj",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#000000",
-        "foregroundImage": "./assets/images/setup/Logo_NoName.png"
+        "foregroundImage": "./assets/images/setup/partylink-adaptive.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.yourteam.partyrentals",
@@ -21,16 +18,17 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/setup/partylink-icon.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#000000",
+          "image": "./assets/images/setup/logo.png",
+          "imageWidth": 132,
+          "resizeMode": "contain"
         }
       ],
       "expo-sqlite",

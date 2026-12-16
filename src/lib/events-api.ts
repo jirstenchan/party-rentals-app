@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { authenticatedFetch } from "@/lib/auth-fetch";
 import type { VenuePin } from "@/lib/venue-pin";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
@@ -56,15 +56,6 @@ export type EventDetailDto = EventDto & {
   tables: EventTableDto[];
 };
 
-async function getToken(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
-}
-
-function authHeaders(token: string | null): Record<string, string> {
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 export class TicketSalesClosedError extends Error {}
 
 // Logs the status and body of failed requests to Metro, and reads
@@ -88,14 +79,12 @@ async function getApiError(res: Response, fallback: string): Promise<Error> {
 }
 
 export async function fetchEvents(scope?: "mine" | "feed", signal?: AbortSignal): Promise<EventDto[]> {
-  const token = await getToken();
   const query = scope === "feed" ? "?sort=recent" : scope === "mine" ? "?scope=mine" : "";
-  const res = await fetch(
+  const res = await authenticatedFetch(
     `${API_URL}/api/events${query}`,
-    { headers: authHeaders(token), signal },
+    { signal },
   );
 
-  if (res.status === 401) throw new Error("You need to sign in to see events.");
   if (!res.ok) throw new Error("Couldn't load events. Pull down to try again.");
   return res.json();
 }
@@ -103,14 +92,10 @@ export async function fetchEvents(scope?: "mine" | "feed", signal?: AbortSignal)
 export class EventNotFoundError extends Error {}
 
 export async function fetchEvent(id: string, signal?: AbortSignal): Promise<EventDetailDto> {
-  const token = await getToken();
-  const res = await fetch(`${API_URL}/api/events/${id}`, {
-    headers: authHeaders(token),
+  const res = await authenticatedFetch(`${API_URL}/api/events/${id}`, {
     signal,
   });
 
-  if (res.status === 401)
-    throw new Error("You need to sign in to see this event.");
   if (res.status === 404)
     throw new EventNotFoundError("This event doesn't exist or was removed.");
   if (!res.ok) throw new Error("Couldn't load this event. Please try again.");
@@ -135,13 +120,8 @@ export type TicketDetailDto = EventTicketDto & {
 };
 
 export async function fetchTicket(id: string): Promise<TicketDetailDto> {
-  const token = await getToken();
-  const res = await fetch(`${API_URL}/api/ticket/${id}`, {
-    headers: authHeaders(token),
-  });
+  const res = await authenticatedFetch(`${API_URL}/api/ticket/${id}`);
 
-  if (res.status === 401)
-    throw new Error("You need to sign in to buy a ticket.");
   if (res.status === 404)
     throw new Error("This ticket doesn't exist or was removed.");
   if (!res.ok) throw new Error("Couldn't load this ticket. Please try again.");
@@ -167,13 +147,9 @@ export type TableReservationDto = {
 export async function createTicketReservation(
   ticketId: string,
 ): Promise<TicketReservationDto> {
-  const token = await getToken();
-  const res = await fetch(`${API_URL}/api/reservations`, {
+  const res = await authenticatedFetch(`${API_URL}/api/reservations`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders(token),
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ticketId }),
   });
 
@@ -190,13 +166,9 @@ export async function createTicketReservation(
 export async function createTableReservation(
   tableId: string,
 ): Promise<TableReservationDto> {
-  const token = await getToken();
-  const res = await fetch(`${API_URL}/api/reservations`, {
+  const res = await authenticatedFetch(`${API_URL}/api/reservations`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders(token),
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ tableId }),
   });
 
@@ -215,17 +187,12 @@ export async function submitPayment(
   referenceNum: string,
   screenshotUrl: string,
 ) {
-  const token = await getToken();
-  const res = await fetch(`${API_URL}/api/payments`, {
+  const res = await authenticatedFetch(`${API_URL}/api/payments`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders(token),
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reservationItemId, referenceNum, screenshotUrl }),
   });
 
-  if (res.status === 401) throw new Error("You need to sign in to pay.");
   if (!res.ok) {
     throw await getApiError(
       res,

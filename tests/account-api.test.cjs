@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const test = require("node:test");
 const ts = require("typescript");
+const { authFixture } = require("./auth-fixture.cjs");
 
 function loadAccountModule(file, mocks) {
   const module = { exports: {} };
@@ -30,9 +31,7 @@ function accountApi({ platform = "android", session = true, fetch } = {}) {
   return loadAccountModule("../src/lib/account-api.ts", {
     "expo-file-system": { File: NativeFile },
     "react-native": { Platform: { OS: platform } },
-    "@/lib/supabase": { supabase: { auth: { getSession: async () => ({
-      data: { session: session ? { access_token: "test-access-token" } : null }, error: null,
-    }) } } },
+    "@/lib/auth-fetch": authFixture(fetch, session ? { access_token: "test-access-token" } : null).api,
     FormData: platform === "web" ? FormData : NativeFormData,
     fetch,
   });

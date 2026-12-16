@@ -2,8 +2,9 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { authFixture } = require("./auth-fixture.cjs");
 
-function loadReservationApi(fetch, session = null) {
+function loadReservationApi(fetch, session = { access_token: "guest-session" }) {
   const code = ts.transpileModule(
     readFileSync(require.resolve("../src/lib/reservation-api.ts"), "utf8"),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
@@ -12,8 +13,8 @@ function loadReservationApi(fetch, session = null) {
   new Function("exports", "require", "fetch", code)(
     api,
     (name) => {
-      assert.equal(name, "@/lib/supabase");
-      return { supabase: { auth: { getSession: async () => ({ data: { session } }) } } };
+      assert.equal(name, "@/lib/auth-fetch");
+      return authFixture(fetch, session).api;
     },
     fetch,
   );

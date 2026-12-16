@@ -1,7 +1,7 @@
 import { decode } from "base64-arraybuffer";
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
-import { supabase } from "@/lib/supabase";
+import { authenticatedFetch } from "@/lib/auth-fetch";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -48,17 +48,8 @@ export class AccountApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session) throw new Error("Please sign in again.");
-  const response = await fetch(`${API_URL.replace(/\/$/, "")}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${data.session.access_token}`,
-      ...init.headers,
-    },
-  });
+  const response = await authenticatedFetch(`${API_URL.replace(/\/$/, "")}${path}`, init);
   const body = await response.json().catch(() => null);
-  if (response.status === 401) throw new Error("Please sign in again.");
   if (!response.ok || body?.ok === false)
     throw new AccountApiError(
       body?.error ??

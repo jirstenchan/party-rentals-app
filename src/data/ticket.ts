@@ -1,12 +1,7 @@
-import { supabase } from "@/lib/supabase";
+import { authenticatedFetch } from "@/lib/auth-fetch";
 
 const BASE = process.env.EXPO_PUBLIC_API_URL;
 if (!BASE) throw new Error("Set EXPO_PUBLIC_API_URL in .env");
-
-async function authHeader() {
-  const { data } = await supabase.auth.getSession();
-  return { Authorization: "Bearer " + data.session?.access_token };
-}
 
 export interface EventTicket {
   ticketId: string;
@@ -34,12 +29,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const timer = setTimeout(() => controller.abort(), 10000);
 
   try {
-    const res = await fetch(BASE + path, {
+    const res = await authenticatedFetch(BASE + path, {
       ...init,
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
-        ...(await authHeader()),
         ...(init.headers as Record<string, string> | undefined),
       },
     });
